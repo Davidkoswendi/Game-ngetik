@@ -17,6 +17,7 @@
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(A)) } catch (e) {}
+    stash();
     if (ON && A && A.uid) { clearTimeout(pt); pt = setTimeout(() => push().catch(() => {}), 700) }
   }
   function setAv(el, name, a) { el.textContent = ini(name); el.style.setProperty("--c", col(a)) }
@@ -28,7 +29,10 @@
     if (!r.ok) throw new Error((j.error && (j.error.message || j.error)) || "NET");
     return j;
   }
-  function setTok(idToken, ex) { IT = idToken; EX = Date.now() + (+ex || 3600) * 1000 }
+  function setTok(idToken, ex) { IT = idToken; EX = Date.now() + (+ex || 3600) * 1000; stash() }
+  /* token disimpan sementara di tab ini supaya setelah halaman dimuat ulang (keluar lobi) tidak perlu minta token baru */
+  function stash() { try { if (A && A.uid && IT) sessionStorage.setItem("mnTok", JSON.stringify([A.uid, IT, EX])) } catch (e) {} }
+  function unstash() { try { const t = JSON.parse(sessionStorage.getItem("mnTok") || "null"); if (t && A && t[0] === A.uid && t[2] > Date.now() + 120000) { IT = t[1]; EX = t[2] } } catch (e) {} }
   async function tok() {
     if (IT && EX > Date.now() + 60000) return IT;
     const j = await post("https://securetoken.googleapis.com/v1/token?key=" + FB.key, "grant_type=refresh_token&refresh_token=" + encodeURIComponent(A.rt), true);
@@ -39,7 +43,7 @@
   const row = () => ({ u: A.u, l: A.l, a: A.a | 0, g: A.g | 0, w: A.w | 0, b: A.b | 0, t: A.t });
   async function push() {
     const t = await tok();
-    const r = await fetch(DB + "/users/" + A.uid + ".json?auth=" + encodeURIComponent(t), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(row()) });
+    const r = await fetch(DB + "/users/" + A.uid + ".json?auth=" + encodeURIComponent(t), { method: "PUT", body: JSON.stringify(row()) });
     if (!r.ok) throw new Error("DB");
   }
   async function pull(uid, t) {
@@ -236,5 +240,5 @@
   window.ttAcc = { on: ON, db: DB, a: () => A, tok: () => tok(), cur: () => IT };
 
   A = load();
-  if (A) { apply(); sync() } else accScreen();
+  if (A) { unstash(); apply(); sync() } else accScreen();
 })();

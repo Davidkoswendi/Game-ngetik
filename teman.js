@@ -1,9 +1,16 @@
-/* teman.js: sistem pertemanan Typing Tower.
+/* teman.js: sistem pertemanan Typing Tower (v2, API dioptimalkan).
    - Tambah teman lewat nama login, terima/tolak permintaan, hapus teman.
-   - Lihat status teman (Offline / Online / Di lobi / Sedang main), Ikuti ke lobi teman tanpa kode.
+   - Status teman (Offline / Online / Di lobi / Sedang main), Ikuti ke lobi teman tanpa kode.
    - Undang teman dari lobi (atau dari menu: room dibuat otomatis), teman dapat notifikasi Gabung/Tolak.
    - Ketuk pemain di lobi untuk melihat profilnya dan menambah sebagai teman.
-   Butuh Firebase aktif (firebase-config.js) dan akun online. Data lewat Realtime Database (REST), aturan ada di firebase-rules.json.
+   Perubahan v2:
+   * Undangan, permintaan, dan daftar teman lewat streaming (SSE) dan langsung dipakai, tanpa polling ulang.
+   * Waktu memakai jam server Firebase (tidak terpengaruh jam HP yang salah).
+   * Undangan dicabut otomatis saat pengundang keluar; saat "Gabung" undangan dicek dulu (masih ada? room masih ada? lagi main?).
+   * Status tidak berkedip "Offline" saat pindah/keluar lobi (halaman memang dimuat ulang).
+   * Request tanpa preflight CORS (lebih cepat), ada timeout dan retry.
+   * Daftar teman tidak digambar ulang kalau isinya sama, jadi ketukan tombol tidak hilang.
+   Butuh Firebase aktif (firebase-config.js) dan akun online. Aturan database: firebase-rules.json.
    Memakai dari script.js: me, room, solo, scr, code, enter, leave, peersNow, COL, ab, esc, SFX. Dimuat setelah akun.js. */
 (function () {
   const T = window.ttAcc;
@@ -12,20 +19,47 @@
   const g = id => document.getElementById(id), DB = T.db, ROOM = /^[A-Z]{4}$/;
   const enc = l => String(l).toLowerCase().replace(/\./g, ",");
   const U = () => { const a = T.a(); return (a && a.uid) || "" };
+  const SV = { ".sv": "timestamp" };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   let started = false, FL = [], F = {}, FT = {}, pres = {}, reqs = {}, invs = {}, sent = {}, shown = {};
-  let pend = [], view = "list", cur = "", lastSig = "", lastW = 0, timer = 0;
+  let pend = [], view = "list", cur = "", lastSig = "", lastW = 0, timer = 0, ptimer = 0, lastH = "";
+  let skew = 0, myInv = {}, sentAt = {}, toasts = {}, esLive = 0, leaving = false, pbusy = false, joining = false;
+  const now = () => Date.now() + skew;
+  const isSent = f => !!sentAt[f] && Date.now() - sentAt[f] < 8000;
 
   /* ---------- server ---------- */
-  async function api(path, method, body) {
-    const t = await T.tok();
-    const r = await fetch(DB + "/" + path + ".json?auth=" + encodeURIComponent(t), {
-      method: method || "GET",
-      headers: { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body)
-    });
-    if (!r.ok) throw new Error("E" + r.status);
-    return r.json();
+  /* PUT tanpa header Content-Type = "simple request", jadi browser tidak perlu preflight (hemat 1 roundtrip tiap panggilan) */
+  async function api(path, method, body, ms) {
+    let err;
+    for (let i = 0; i < 2; i++) {
+      const t = await T.tok(), ctl = window.AbortController ? new AbortController() : null;
+      const to = ctl ? setTimeout(() => ctl.abort(), ms || 9000) : 0;
+      try {
+        const r = await fetch(DB + "/" + path + ".json?auth=" + encodeURIComponent(t), {
+          method: method || "GET",
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: ctl ? ctl.signal : undefined
+        });
+        if (r.ok) return await r.json();
+        err = new Error("E" + r.status);
+        if (r.status < 500) throw err;
+      } catch (e) {
+        err = e;
+        if (/^E4/.test(String(e && e.message))) throw e;
+      } finally { if (to) clearTimeout(to) }
+      await sleep(300);
+    }
+    throw err;
+  }
+
+  /* selisih jam HP dengan jam server */
+  async function syncClock() {
+    const u = U(); if (!u) return;
+    try {
+      const a = Date.now(), v = await api("presence/" + u + "/o"), b = Date.now();
+      if (typeof v === "number" && v > 1e12) skew = Math.round(v - (a + b) / 2);
+    } catch (e) {}
   }
 
   /* ---------- status saya (presence) ---------- */
@@ -37,25 +71,30 @@
         s = scr === "lobby" ? "l" : (scr === "game" || scr === "res") ? "g" : "m";
       }
     } catch (e) {}
-    return { s, r: s === "m" ? "" : r, n, o: Date.now() };
+    return { s, r: s === "m" ? "" : r, n, o: SV };
   }
   async function beat(force) {
     const u = U(); if (!u) return;
     const m = mine(), sig = m.s + m.r + m.n;
     if (!force && sig === lastSig && Date.now() - lastW < 15000) return;
     lastSig = sig; lastW = Date.now();
-    try { await api("presence/" + u, "PUT", m) } catch (e) {}
+    try { await api("presence/" + u, "PUT", m, 6000) } catch (e) { lastSig = ""; lastW = 0 }
   }
-  addEventListener("pagehide", () => {
+  /* keluar/pindah halaman: cabut undangan yang kukirim, set status. keepOnline=true saat halaman memang dimuat ulang oleh game */
+  function goodbye(keepOnline) {
     const u = U(), t = T.cur();
     if (!u || !t) return;
-    try { fetch(DB + "/presence/" + u + ".json?auth=" + encodeURIComponent(t), { method: "PUT", keepalive: true, body: JSON.stringify({ s: "m", r: "", n: 0, o: 0 }) }) } catch (e) {}
-  });
+    const q = ".json?auth=" + encodeURIComponent(t);
+    try { fetch(DB + "/presence/" + u + q, { method: "PUT", keepalive: true, body: JSON.stringify({ s: "m", r: "", n: 0, o: keepOnline ? SV : 0 }) }) } catch (e) {}
+    Object.keys(myInv).forEach(f => { try { fetch(DB + "/inv/" + f + "/" + u + q, { method: "DELETE", keepalive: true }) } catch (e) {} });
+    myInv = {};
+  }
+  addEventListener("pagehide", () => goodbye(leaving));
 
   /* status teman */
   function FST(f) {
     const p = pres[f];
-    if (!p || Date.now() - (+p.o || 0) > 50000) return { k: "off", t: "Offline" };
+    if (!p || now() - (+p.o || 0) > 45000) return { k: "off", t: "Offline" };
     if (p.s === "l" && ROOM.test(p.r || "")) return { k: "lob", t: "Di lobi · " + p.r, r: p.r, full: (p.n | 0) >= 6 };
     if (p.s === "g") return { k: "gm", t: "Sedang main" };
     return { k: "on", t: "Online" };
@@ -69,94 +108,179 @@
   /* ---------- aksi pertemanan ---------- */
   async function accept(f) {
     const u = U();
-    await api("friends/" + u + "/" + f, "PUT", true);
-    await api("friends/" + f + "/" + u, "PUT", true);
+    await Promise.all([api("friends/" + u + "/" + f, "PUT", true), api("friends/" + f + "/" + u, "PUT", true)]);
     await api("freq/" + u + "/" + f, "DELETE");
     delete reqs[f]; if (!FL.includes(f)) FL.push(f);
     try { SFX.ready(true) } catch (e) {}
+    kick();
   }
   async function decline(f) { await api("freq/" + U() + "/" + f, "DELETE"); delete reqs[f] }
   async function unfriend(f) {
     const u = U();
     await api("friends/" + u + "/" + f, "DELETE");
     try { await api("friends/" + f + "/" + u, "DELETE") } catch (e) {}
-    FL = FL.filter(x => x !== f); delete pres[f];
+    FL = FL.filter(x => x !== f); delete pres[f]; delete sent[f]; delete myInv[f];
   }
   async function sendReq(f) {
     const a = T.a(), u = U();
     if (f === u) throw "Itu akunmu sendiri 😄";
     if (FL.includes(f)) throw "Kalian sudah berteman.";
     if (reqs[f]) { await accept(f); return "ok" }
-    await api("freq/" + f + "/" + u, "PUT", { u: a.u, t: Date.now() });
+    await api("freq/" + f + "/" + u, "PUT", { u: a.u, t: SV });
     sent[f] = 1; return "sent";
   }
+
+  /* ---------- undangan ---------- */
   async function invite(f, c) {
     const a = T.a();
-    await api("inv/" + f + "/" + U(), "PUT", { n: a.u, c, t: Date.now() });
+    await api("inv/" + f + "/" + U(), "PUT", { n: a.u, c, t: SV }, 6000);
+    myInv[f] = c; sentAt[f] = Date.now();
   }
   function flush() {
-    const now = Date.now(), list = pend.filter(x => now - x.t < 30000);
+    const t = Date.now(), list = pend.filter(x => t - x.t < 45000);
     pend = [];
     if (!ROOM.test(code || "")) return;
-    list.forEach(x => invite(x.f, code).catch(() => {}));
+    list.forEach(x => invite(x.f, code).then(() => { render(); setTimeout(render, 8100) }).catch(() => {}));
   }
+  function info(t) { toast(esc(t), [["OK", "", () => {}]], 6000) }
 
-  /* gabung ke room: dari menu langsung, selain itu muat ulang lalu otomatis masuk */
+  /* masuk room dengan beberapa kali percobaan (host kadang baru terdaftar di server signaling) */
+  async function tryEnter(c) {
+    let er = "";
+    for (let i = 0; i < 3; i++) {
+      try { await enter(c, false, false) } catch (e) {}
+      let ok = false; try { ok = !!room && scr === "lobby" } catch (e) {}
+      if (ok) return true;
+      try { er = g("err").textContent || "" } catch (e) {}
+      if (/Buat akun|Kode room/.test(er)) break;
+      if (i < 2) await sleep(1200 + i * 800);
+    }
+    info("Gagal masuk room " + c + ". " + (er && !/Menyambung/.test(er) ? er : "Coba minta undangan lagi."));
+    return false;
+  }
   function joinCode(c) {
-    if (!ROOM.test(c)) return;
+    if (!ROOM.test(c) || joining) return;
     try { window.closeModal && closeModal() } catch (e) {}
     if (innerWidth < 1400) setDock(false);
-    let free = false;
-    try { free = !room && scr === "menu" } catch (e) {}
-    if (free) { enter(c, false, false); return }
-    try { sessionStorage.setItem("ttJoin", c) } catch (e) {}
+    let same = false, free = false;
+    try { same = !!room && !solo && code === c; free = !room && scr === "menu" } catch (e) {}
+    if (same) { info("Kamu sudah ada di room " + c + "."); return }
+    if (free) { joining = true; tryEnter(c).finally(() => { joining = false }); return }
+    /* sedang di lobi/game lain: halaman dimuat ulang (reset bersih), lalu otomatis masuk */
+    try { sessionStorage.setItem("ttJoin", c + "|" + Date.now()) } catch (e) {}
     leave();
   }
 
-  /* ---------- poll ---------- */
+  /* tekan "Gabung" di notifikasi: cek dulu undangannya masih berlaku dan room-nya masih ada */
+  async function acceptInvite(f, v) {
+    const u = U(); let c = v.c, bad = "";
+    try {
+      for (let i = 0; i < 2; i++) {
+        const [iv, p] = await Promise.all([api("inv/" + u + "/" + f), api("presence/" + f)]);
+        if (!iv) { bad = "Undangan sudah dibatalkan."; break }
+        c = iv.c; pres[f] = p;
+        const s = FST(f);
+        if (s.k === "lob") { c = s.r; bad = s.full ? "Room sudah penuh." : ""; break }
+        if (s.k === "gm") { bad = "Room sedang bermain. Minta temanmu mengundang lagi nanti."; break }
+        if (s.k === "off") { bad = "Temanmu sudah offline."; break }
+        bad = "Temanmu sudah keluar dari lobi.";
+        if (i === 0) await sleep(1000);   /* mungkin presence-nya belum sempat terbarui */
+      }
+    } catch (e) { bad = "" }   /* jaringan error: tetap coba pakai kode dari undangan */
+    api("inv/" + u + "/" + f, "DELETE").catch(() => {});
+    delete invs[f];
+    if (bad) { info(bad); return }
+    joinCode(c);
+  }
+
+  /* ---------- sinkron data: streaming + polling cadangan ---------- */
   async function loadOne(k) { try { F[k] = await api("users/" + k); FT[k] = Date.now() } catch (e) {} }
-  async function poll() {
+  const need = () => [...new Set(FL.concat(Object.keys(reqs)).concat(cur ? [cur] : []))].filter(k => !F[k] || Date.now() - (FT[k] || 0) > 60000);
+  let lm = false;
+  async function loadMissing() {
+    if (lm) return; lm = true;
+    try { await Promise.all(need().map(loadOne)) } finally { lm = false }
+    if (isOpen()) render();
+  }
+  function applyData(rq, iv, fl) {
+    const old = FL.join(",");
+    reqs = rq; invs = iv; FL = Object.keys(fl).filter(k => fl[k] === true);
+    notify(); badge();
+    if (isOpen()) { loadMissing(); render(); if (FL.join(",") !== old) pollPres() }
+  }
+  async function pollBase() {
     const u = U(); if (!u || document.hidden) return;
-    const open = isOpen();
     try {
       const [rq, iv, fl] = await Promise.all([api("freq/" + u), api("inv/" + u), api("friends/" + u)]);
-      reqs = rq || {}; invs = iv || {}; FL = Object.keys(fl || {}).filter(k => fl[k] === true);
-      if (open) {
-        const ids = [...new Set(FL.concat(Object.keys(reqs)).concat(cur ? [cur] : []))];
-        await Promise.all(ids.filter(k => !F[k] || Date.now() - (FT[k] || 0) > 30000).map(loadOne));
-        await Promise.all(FL.map(async k => { try { pres[k] = await api("presence/" + k) } catch (e) { pres[k] = null } }));
-      }
+      applyData(rq || {}, iv || {}, fl || {});
     } catch (e) {}
-    notify(); badge();
-    if (open) render();
   }
-  function loop() { poll().finally(() => { timer = setTimeout(loop, isOpen() ? 3000 : 6000) }) }
-  /* streaming Firebase: undangan, permintaan, dan daftar teman masuk seketika */
-  let ES = [], stT = 0, pt = 0, rsig = "";
+  async function pollPres() {
+    if (!U() || document.hidden || !isOpen() || pbusy) return;
+    pbusy = true;
+    try { await Promise.all(FL.map(async k => { try { pres[k] = await api("presence/" + k, "GET", undefined, 5000) } catch (e) {} })) }
+    finally { pbusy = false }
+    render();
+  }
+  function loop() { pollBase().finally(() => { timer = setTimeout(loop, esLive >= 3 ? 20000 : isOpen() ? 3000 : 6000) }) }
+  function ploop() { pollPres().finally(() => { ptimer = setTimeout(ploop, isOpen() ? 2000 : 4000) }) }
+  function kick() { clearTimeout(timer); clearTimeout(ptimer); loop(); ploop() }
+
+  /* streaming Firebase: undangan, permintaan, dan daftar teman masuk seketika (data event dipakai langsung) */
+  const S = { inv: {}, freq: {}, friends: {} }, RDY = {};
+  let ES = [], stT = 0, pt = 0;
+  function applyPut(p, path, data) {
+    const segs = String(path || "/").split("/").filter(Boolean);
+    if (!segs.length) { S[p] = data && typeof data === "object" ? data : {}; return }
+    let o = S[p];
+    for (let i = 0; i < segs.length - 1; i++) { if (!o[segs[i]] || typeof o[segs[i]] !== "object") o[segs[i]] = {}; o = o[segs[i]] }
+    const k = segs[segs.length - 1];
+    if (data === null || data === undefined) delete o[k]; else o[k] = data;
+  }
+  function fromStream() {
+    clearTimeout(pt);
+    pt = setTimeout(() => {
+      if (!(RDY.inv && RDY.freq && RDY.friends)) return;
+      applyData(Object.assign({}, S.freq), Object.assign({}, S.inv), Object.assign({}, S.friends));
+    }, 20);
+  }
   async function stream() {
-    ES.forEach(x => { try { x.close() } catch (e) {} }); ES = []; clearTimeout(stT);
+    ES.forEach(x => { try { x.close() } catch (e) {} }); ES = []; clearTimeout(stT); esLive = 0;
+    S.inv = {}; S.freq = {}; S.friends = {}; RDY.inv = RDY.freq = RDY.friends = 0;
     const u = U(); if (!u || !window.EventSource) return;
     let t; try { t = await T.tok() } catch (e) { stT = setTimeout(stream, 5000); return }
     ["inv", "freq", "friends"].forEach(p => {
       const es = new EventSource(DB + "/" + p + "/" + u + ".json?auth=" + encodeURIComponent(t));
-      const ping = () => { clearTimeout(pt); pt = setTimeout(poll, 100) };
-      es.addEventListener("put", ping); es.addEventListener("patch", ping);
-      es.addEventListener("auth_revoked", () => stream());
-      es.onerror = () => { if (es.readyState === 2) { clearTimeout(stT); stT = setTimeout(stream, 3000) } };
+      let live = false;
+      es.addEventListener("open", () => { if (!live) { live = true; esLive++ } });
+      const onEv = ev => {
+        let m; try { m = JSON.parse(ev.data) } catch (e) { return }
+        if (!m) return;
+        if (ev.type === "put") applyPut(p, m.path, m.data);
+        else for (const k in (m.data || {})) applyPut(p, (m.path || "") + "/" + k, m.data[k]);
+        RDY[p] = 1; fromStream();
+      };
+      es.addEventListener("put", onEv); es.addEventListener("patch", onEv);
+      es.addEventListener("auth_revoked", () => { clearTimeout(stT); stT = setTimeout(stream, 300) });
+      es.addEventListener("cancel", () => { if (live) { live = false; esLive-- } });
+      es.onerror = () => {
+        if (live) { live = false; esLive-- }
+        if (es.readyState === 2) { clearTimeout(stT); stT = setTimeout(stream, 3000) }
+      };
       ES.push(es);
     });
   }
   /* daftar teman ikut berubah saat ada yang masuk/keluar lobimu */
+  let rsig = "";
   function roomWatch() {
     if (!room || !isOpen()) return;
     let k = ""; try { k = peersNow().map(p => p.uid || p.id).join(",") + code } catch (e) {}
     if (k !== rsig) { rsig = k; render() }
   }
-  function kick() { clearTimeout(timer); loop() }
 
   /* ---------- notifikasi ---------- */
   function toast(html, btns, ms) {
-    const box = g("ttToast"); if (!box) return;
+    const box = g("ttToast"); if (!box) return null;
     const d = document.createElement("div");
     d.className = "ttT"; d.innerHTML = '<div class="tx">' + html + '</div><div class="tr"></div>';
     btns.forEach(([l, cls, fn]) => {
@@ -168,17 +292,25 @@
     box.appendChild(d);
     try { SFX.join() } catch (e) {}
     if (ms) setTimeout(() => d.remove(), ms);
+    return d;
   }
   function notify() {
-    const u = U(), now = Date.now();
+    const u = U(), t = now();
+    /* toast undangan yang sudah dicabut atau diganti undangan baru ikut dihapus */
+    Object.keys(toasts).forEach(f => {
+      const v = invs[f], x = toasts[f];
+      if (!x.el.isConnected) { delete toasts[f]; return }
+      if (!v || v.t !== x.t) { x.el.remove(); delete toasts[f] }
+    });
     Object.keys(invs).forEach(f => {
       const v = invs[f];
-      if (!v || !ROOM.test(v.c || "") || now - (+v.t || 0) > 300000) { api("inv/" + u + "/" + f, "DELETE").catch(() => {}); delete invs[f]; return }
-      const k = "i" + f + v.t; if (shown[k]) return; shown[k] = 1;
-      toast("<b>" + esc(v.n || "Temanmu") + "</b> mengajakmu main! Room <b>" + esc(v.c) + "</b>", [
+      if (!v || !ROOM.test(v.c || "") || (typeof v.t === "number" && t - v.t > 120000)) { if (v) api("inv/" + u + "/" + f, "DELETE").catch(() => {}); delete invs[f]; return }
+      const k = "i" + f + v.t; if (shown[k] || toasts[f]) return; shown[k] = 1;
+      const el = toast("<b>" + esc(v.n || "Temanmu") + "</b> mengajakmu main! Room <b>" + esc(v.c) + "</b>", [
         ["Tolak", "", () => { api("inv/" + u + "/" + f, "DELETE").catch(() => {}) }],
-        ["Gabung", "go", () => { api("inv/" + u + "/" + f, "DELETE").catch(() => {}); joinCode(v.c) }]
+        ["Gabung", "go", () => { acceptInvite(f, v) }]
       ], 60000);
+      if (el) toasts[f] = { el, t: v.t };
     });
     Object.keys(reqs).forEach(f => {
       const v = reqs[f], k = "r" + f + (v && v.t); if (!v || shown[k]) return; shown[k] = 1;
@@ -197,6 +329,7 @@
   let dockOpen = innerWidth >= 1400, resUid = "";
   const msg = (t, k) => { const m = g("frMsg"); m.textContent = t || ""; m.className = "frm" + (t ? " " + (k || "bad") : "") };
   const kfor = f => FST(f).k;
+  function setBody(h) { const b = g("frBody"); if (b && h !== lastH) { b.innerHTML = h; lastH = h } }
   function tw(c) { let h = ""; for (let i = 0; i < 6; i++) h += "<i></i>"; return '<div class="frtw" style="--c:' + c + '">' + h + '<u></u></div>' }
 
   function setDock(v) {
@@ -212,7 +345,7 @@
     let b = "";
     if (here) b = '<span class="frhere">✓ Di lobi</span>';
     else if (s.k === "lob") b = '<button class="frgo" data-a="go" title="Ikuti ke lobi"' + (s.full ? " disabled" : "") + ">" + (s.full ? "Penuh" : "Ikuti") + "</button>";
-    else if (s.k === "on" && canInv()) b = '<button class="frpl" data-a="inv" title="Undang">＋</button>';
+    else if (s.k === "on" && canInv()) b = isSent(f) ? '<span class="frhere">✓ Terkirim</span>' : '<button class="frpl" data-a="inv" title="Undang">＋</button>';
     return '<div class="frr ' + s.k + '" data-f="' + esc(f) + '"><div class="fra">' + ab({ name: p.u, av: p.a | 0 }, 40) + '<u class="tfd ' + s.k + '"></u></div>' +
       '<div class="fri"><b>' + esc(p.u) + "</b><span>" + (here ? "Sudah ada di lobimu" : esc(s.t)) + "</span></div>" + b + "</div>";
   }
@@ -228,19 +361,19 @@
     const on = !!U(), body = g("frBody");
     g("frOnl").textContent = on ? FL.filter(f => kfor(f) !== "off").length + " online" : "";
     g("frAddB").style.display = on ? "" : "none";
-    if (!on) { body.innerHTML = '<p class="frE">Fitur teman butuh akun online. Buka Profil, lalu pilih <b>Amankan akun</b>.</p>'; return }
+    if (!on) { setBody('<p class="frE">Fitur teman butuh akun online. Buka Profil, lalu pilih <b>Amankan akun</b>.</p>'); return }
     if (view === "prof") { drawProf(); return }
     const rq = Object.keys(reqs);
     const fl = FL.slice().sort((a, b) => ORD[kfor(a)] - ORD[kfor(b)] || String(F[a] && F[a].u).localeCompare(String(F[b] && F[b].u)));
     let h = "";
     if (rq.length) h += '<h4 class="frH">Permintaan (' + rq.length + ")</h4>" + rq.map(rowR).join("");
     h += fl.length ? fl.map(rowF).join("") : '<p class="frE">Belum ada teman.<br>Ketuk <b>＋</b> di atas untuk menambahkan lewat nama login.</p>';
-    body.innerHTML = h;
+    setBody(h);
   }
 
   function drawProf() {
     const f = cur, p = F[f], box = g("frBody");
-    if (!p) { box.innerHTML = '<button class="frbk" data-a="bk">‹ Kembali</button><p class="frE">Memuat profil…</p>'; return }
+    if (!p) { setBody('<button class="frbk" data-a="bk">‹ Kembali</button><p class="frE">Memuat profil…</p>'); return }
     const isF = FL.includes(f), mine_ = f === U(), s = isF ? FST(f) : null, c = COL[(p.a | 0) % 6];
     const here = !!(s && inMyRoom(f));
     let d = ""; try { d = new Date(p.t).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) } catch (e) {}
@@ -249,17 +382,17 @@
     else if (isF) {
       if (s.k === "lob" && !here) act += '<button class="frB g" data-a="go"' + (s.full ? " disabled" : "") + ">" + (s.full ? "Lobi penuh" : inLobby() ? "Pindah ke lobi " + esc(s.r) : "Ikuti ke lobi " + esc(s.r)) + "</button>";
       if (here) act += '<p class="frE ok">✓ Sudah ada di lobimu</p>';
-      else if (s.k === "on" && canInv()) act += '<button class="frB b" data-a="inv">＋ Undang ke room</button>';
+      else if (s.k === "on" && canInv()) act += isSent(f) ? '<p class="frE ok">✓ Undangan terkirim</p>' : '<button class="frB b" data-a="inv">＋ Undang ke room</button>';
       act += '<button class="frdel" data-a="del" data-sure="">Hapus dari teman</button>';
     } else if (reqs[f]) act = '<button class="frB g" data-a="ok">Terima permintaan</button>';
     else if (sent[f]) act = '<p class="frE">Permintaan pertemanan terkirim ✓</p>';
     else act = '<button class="frB g" data-a="add">Tambah teman</button>';
-    box.innerHTML = '<button class="frbk" data-a="bk">‹ Kembali</button><div class="frp">' + tw(c) +
+    setBody('<button class="frbk" data-a="bk">‹ Kembali</button><div class="frp">' + tw(c) +
       '<div class="frpa">' + ab({ name: p.u, av: p.a | 0 }, 64) + "</div><b class=\"frpn\">" + esc(p.u) + "</b>" +
       (s ? '<span class="frps"><u class="tfd ' + s.k + '"></u> ' + esc(here ? "Sudah ada di lobimu" : s.t) + "</span>" : "") +
       "<small>" + (d ? "Bergabung " + d : "") + "</small>" +
       '<div class="frst"><div><b>' + (p.g | 0) + "</b><small>Main</small></div><div><b>" + (p.w | 0) + "</b><small>Menang</small></div><div><b>" + (p.b | 0) + "</b><small>WPM terbaik</small></div></div>" +
-      '<div class="fract">' + act + '</div><p class="frm" id="frPm"></p></div>';
+      '<div class="fract">' + act + '</div><p class="frm" id="frPm"></p></div>');
   }
 
   function showProfile(f) {
@@ -299,7 +432,7 @@
           if (a === "bk") { view = "list"; render() }
           else if (a === "go") { const st = FST(f); if (st.r) joinCode(st.r) }
           else if (a === "inv") {
-            if (inLobby()) { b.classList.remove("pulse"); void b.offsetWidth; b.classList.add("pulse"); await invite(f, code) }
+            if (inLobby()) { b.classList.remove("pulse"); void b.offsetWidth; b.classList.add("pulse"); b.disabled = true; await invite(f, code); render(); setTimeout(render, 8100) }
             else { pend = [{ f, t: Date.now() }]; if (innerWidth < 1400) setDock(false); g("bMk").click() }
           }
           else if (a === "ok") { await accept(f); badge(); render() }
@@ -312,6 +445,7 @@
             await unfriend(f); view = "list"; render();
           }
         } catch (x) {
+          try { if (b) b.disabled = false } catch (e2) {}
           const t = typeof x === "string" ? x : "Gagal, coba lagi sebentar lagi.";
           if (g("frPm")) { g("frPm").textContent = t; g("frPm").className = "frm bad" } else msg(t);
         }
@@ -361,8 +495,10 @@
   window.ttFr = {
     lobby(isSolo) {
       if (isSolo || !U()) return;
-      beat(true); flush();
-    }
+      /* status lobi harus tertulis dulu, baru undangan dikirim (supaya temanmu langsung melihat room-nya) */
+      Promise.resolve(beat(true)).then(flush, flush);
+    },
+    leaving() { leaving = true; goodbye(true) }
   };
 
   /* mulai setelah akun online siap */
@@ -371,13 +507,19 @@
     started = true;
     try { me.uid = U() } catch (e) {}
     api("names/" + enc(T.a().l), "PUT", U()).catch(() => {});
-    beat(true);
-    setInterval(() => beat(false), 4000);
+    Promise.resolve(beat(true)).then(syncClock);
+    setInterval(() => beat(false), 1000);   /* hanya menulis ke server kalau status berubah, atau tiap 15 dtk */
+    setInterval(syncClock, 5 * 60000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) { beat(true); kick(); stream() } });
+    addEventListener("online", () => { beat(true); kick(); stream() });
     stream(); setInterval(stream, 40 * 60000); setInterval(roomWatch, 1000);
     kick();
-    let j = ""; try { j = sessionStorage.getItem("ttJoin") || ""; sessionStorage.removeItem("ttJoin") } catch (e) {}
-    if (ROOM.test(j)) setTimeout(() => { try { if (!room && scr === "menu") enter(j, false, false) } catch (e) {} }, 500);
+    let j = "";
+    try {
+      const r = (sessionStorage.getItem("ttJoin") || "").split("|"); sessionStorage.removeItem("ttJoin");
+      if (Date.now() - (+r[1] || 0) < 60000) j = r[0];
+    } catch (e) {}
+    if (ROOM.test(j)) setTimeout(() => { try { if (!room && scr === "menu") { joining = true; tryEnter(j).finally(() => { joining = false }) } } catch (e) {} }, 50);
   }
 
   build();

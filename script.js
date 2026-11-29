@@ -79,7 +79,7 @@ async function getIce(){
   if(NET.meteredUser&&NET.meteredPass)l=l.concat([{urls:"stun:stun.relay.metered.ca:80"},{urls:["turn:global.relay.metered.ca:80","turn:global.relay.metered.ca:80?transport=tcp","turn:global.relay.metered.ca:443","turns:global.relay.metered.ca:443?transport=tcp"],username:NET.meteredUser,credential:NET.meteredPass}]);
   return iceCache=l.concat(NET.turn)}
 const inClaude=()=>!!(window.claude&&window.claude.use);
-function gone(m){connOk=false;$("lmsg").textContent=m;$("err").textContent=m;setTimeout(leave,2500)}
+function gone(m){connOk=false;$("lmsg").textContent=m;$("err").textContent=m;setTimeout(leave,1200)}
 async function peerNet(c,hostMode){
   const ice=await getIce();let best=null;
   for(const srv of NET.servers){
@@ -102,7 +102,8 @@ function peerNet1(c,hostMode,ice,srv){return new Promise((res,rej)=>{
     peer=new Peer(hostId,opts);
     peer.on("open",()=>{if(settled){connOk=true;stLine();return}settled=true;clearTimeout(t);roster[me.id]={...me};connOk=true;res(api)});
     /* putus dari server signaling: sambung ulang otomatis (pemain yang sudah terhubung tetap jalan) */
-    peer.on("disconnected",()=>{if(!settled||peer.destroyed)return;connOk=false;stLine();setTimeout(()=>{try{if(!peer.destroyed)peer.reconnect()}catch(e){}},1500)});
+    const rcn=()=>{if(peer.destroyed||!peer.disconnected)return;try{peer.reconnect()}catch(e){}setTimeout(rcn,3000)};
+    peer.on("disconnected",()=>{if(!settled||peer.destroyed)return;connOk=false;stLine();setTimeout(rcn,1000)});
     peer.on("connection",cn=>{
       if(conns.filter(x=>x.open).length>=5){cn.on("open",()=>{cn.send({t:"full"});setTimeout(()=>cn.close(),400)});return}
       conns.push(cn);
@@ -126,7 +127,7 @@ async function enter(c,isSolo,hostMode){
   const nm=(me.name||"").trim();$("err").textContent="";
   if(!nm){$("err").textContent="Buat akun dulu ya.";return}
   if(!isSolo&&!hostMode&&!/^[A-Z]{4}$/.test(c)){$("err").textContent="Kode room harus 4 huruf.";return}
-  me.name=nm;solo=isSolo;code=c;room=null;connOk=false;me.jt=Date.now();me.host=!!hostMode;
+  me.name=nm;solo=isSolo;code=c;room=null;connOk=false;me.jt=Date.now();me.host=!!hostMode;let r0=0;
   const lock=v=>{$("bMk").disabled=$("bJn").disabled=v};
   if(!isSolo){
     lock(true);$("err").textContent="Menyambung…";
@@ -140,11 +141,13 @@ async function enter(c,isSolo,hostMode){
       }else if(hostMode){
         for(let k=0;k<5&&!room;k++){code=k?mkCode():c;try{room=await peerNet(code,true)}catch(e){if(e!=="ID")throw e}}
         if(!room)throw "Gagal membuat room. Coba lagi.";
-      }else room=await peerNet(c,false);
-      await room.presence({id:me.id,jt:me.jt,host:me.host,name:nm,av:me.av,ready:false,floors:0,fin:0,lastAt:0,round:0,cfg:me.cfg});
+      }else{room=await peerNet(c,false);
+        /* ronde harus sama dengan host, kalau tidak pemain saling tidak terlihat (peersNow memfilter per ronde) */
+        for(let k=0;k<20;k++){const h=room.peers().map(p=>p.presence).find(p=>p&&p.host&&p.id!==me.id);if(h){r0=h.round|0;break}await new Promise(r=>setTimeout(r,100))}}
+      await room.presence({id:me.id,jt:me.jt,host:me.host,name:nm,av:me.av,ready:false,floors:0,fin:0,lastAt:0,round:r0,cfg:me.cfg});
     }catch(e){$("err").textContent=typeof e==="string"?e:"Gagal masuk room ("+(e&&e.code||"error")+"). Coba lagi.";lock(false);room=null;return}
     lock(false);$("err").textContent=""}
-  reset(0);
+  reset(r0);
   $("tk").classList.toggle("hide",isSolo);$("slots").classList.toggle("hide",false);$("st").classList.toggle("hide",isSolo);$("bRdy").textContent=isSolo?"MULAI":"SIAP";
   $("bLink").classList.toggle("hide",isSolo||inClaude());
   $("rc").textContent=code;show("s-lobby");stLine();sync();window.ttFr&&ttFr.lobby(isSolo)}
@@ -787,7 +790,7 @@ try{const r=new URLSearchParams(location.search).get("r");if(r){$("cd").value=r.
 
 $("bRdy").onclick=()=>{const r=!me.ready;SFX.ready(r);push({ready:r});if(!solo){$("bRdy").textContent=r?"BATAL SIAP":"SIAP";$("bRdy").classList.toggle("b",r)}lastSig="";sync()};
 $("rc").onclick=()=>{try{navigator.clipboard.writeText(code);$("cpy").textContent="Kode disalin"}catch(e){}};
-function leave(){stopBots();clearInterval(tick);if(off)off();if(offC)offC();if(room)room.leave();room=null;location.reload()}
+function leave(){try{window.ttFr&&ttFr.leaving&&ttFr.leaving()}catch(e){}stopBots();clearInterval(tick);if(off)off();if(offC)offC();if(room)room.leave();room=null;location.reload()}
 $("bBack").onclick=leave;$("bMenu").onclick=leave;$("bQuit").onclick=leave;
 $("bAgain").onclick=()=>{reset(me.round+1);show("s-lobby");sync()};
 function theme(t){document.body.classList.toggle("night",t==="night");document.querySelectorAll("#thm button").forEach(b=>b.classList.toggle("on",b.dataset.th===t));try{localStorage.setItem("mnT",t)}catch(e){}}
