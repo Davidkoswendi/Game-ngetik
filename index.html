@@ -13,6 +13,30 @@
 <link rel="stylesheet" href="zeus.css">
 <link rel="stylesheet" href="perf.css">
 <link rel="stylesheet" href="lab.css">
+<style id="ttVeilCss">
+/* tirai pemuat: menutupi "tampilan awal" saat halaman dimuat ulang (keluar/pindah lobi), lalu memudar halus */
+html.ttv::before{content:attr(data-tt);position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding-top:96px;text-align:center;font:700 17px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35);background:radial-gradient(circle at 50% 30%,#4a2fc0 0,#1d1160 55%,#0e0838 100%)}
+html.ttv::after{content:"";position:fixed;z-index:2147483001;left:50%;top:50%;width:46px;height:46px;margin:-58px 0 0 -23px;border-radius:50%;box-sizing:border-box;border:6px solid rgba(255,255,255,.22);border-top-color:#ffc21a;animation:ttvspin .8s linear infinite}
+html.ttvf::before{animation:ttvin .16s ease-out both}
+html.ttvo::before,html.ttvo::after{opacity:0;transition:opacity .45s ease;pointer-events:none}
+@keyframes ttvspin{to{transform:rotate(360deg)}}
+@keyframes ttvin{from{opacity:0}}
+</style>
+<script>
+(function(){var h=document.documentElement,S=window.sessionStorage,m="",j="",nv=null,V;
+try{nv=performance.getEntriesByType("navigation")[0];m=S.getItem("ttVeil")||"";j=S.getItem("ttJoin")||"";S.removeItem("ttVeil")}catch(e){}
+var rl=(nv&&nv.type==="reload")||!!m,jp=j.split("|"),hold=!!j&&/^[A-Z]{4}$/.test(jp[0])&&Date.now()-(+jp[1]||0)<60000;
+V=window.ttVeil={hold:hold,
+ text:function(t){h.setAttribute("data-tt",t)},
+ show:function(t){try{if(!S.getItem("ttVeil"))S.setItem("ttVeil",t||"Memuat…")}catch(e){}h.setAttribute("data-tt",S.getItem("ttVeil")||t||"");h.classList.add("ttv","ttvf")},
+ hide:function(){if(!h.classList.contains("ttv"))return;h.classList.add("ttvo");setTimeout(function(){h.classList.remove("ttv","ttvf","ttvo");h.removeAttribute("data-tt")},520)},
+ release:function(){V.hold=false;V.hide()}};
+if(!rl)return;
+h.setAttribute("data-tt",hold?"Menyambung ke room "+jp[0]+"…":(m||"Memuat…"));h.classList.add("ttv");
+addEventListener("load",function(){setTimeout(function(){if(!V.hold)V.hide()},120);
+ setTimeout(function(){try{if(V.hold&&S.getItem("ttJoin"))V.release()}catch(e){}},2000)});
+setTimeout(function(){V.release()},30000)})();
+</script>
 </head>
 <body>
 <div id="intro" aria-label="Pembuka game">

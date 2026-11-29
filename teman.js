@@ -24,8 +24,9 @@
 
   let started = false, FL = [], F = {}, FT = {}, pres = {}, reqs = {}, invs = {}, sent = {}, shown = {};
   let pend = [], view = "list", cur = "", lastSig = "", lastW = 0, timer = 0, ptimer = 0, lastH = "";
-  let skew = 0, myInv = {}, sentAt = {}, toasts = {}, esLive = 0, leaving = false, pbusy = false, joining = false;
+  let skew = 0, myInv = {}, sentAt = {}, toasts = {}, esLive = 0, leaving = false, pbusy = false, joining = false, loaded = false, presOk = false;
   const now = () => Date.now() + skew;
+  const vr = () => { try { window.ttVeil && ttVeil.release() } catch (e) {} };
   const isSent = f => !!sentAt[f] && Date.now() - sentAt[f] < 8000;
 
   /* ---------- server ---------- */
@@ -153,7 +154,7 @@
       if (ok) return true;
       try { er = g("err").textContent || "" } catch (e) {}
       if (/Buat akun|Kode room/.test(er)) break;
-      if (i < 2) await sleep(1200 + i * 800);
+      if (i < 2) { try { window.ttVeil && ttVeil.text("Mencoba lagi… (" + (i + 2) + "/3)") } catch (e) {} await sleep(1200 + i * 800) }
     }
     info("Gagal masuk room " + c + ". " + (er && !/Menyambung/.test(er) ? er : "Coba minta undangan lagi."));
     return false;
@@ -167,7 +168,7 @@
     if (same) { info("Kamu sudah ada di room " + c + "."); return }
     if (free) { joining = true; tryEnter(c).finally(() => { joining = false }); return }
     /* sedang di lobi/game lain: halaman dimuat ulang (reset bersih), lalu otomatis masuk */
-    try { sessionStorage.setItem("ttJoin", c + "|" + Date.now()) } catch (e) {}
+    try { sessionStorage.setItem("ttJoin", c + "|" + Date.now()); sessionStorage.setItem("ttVeil", "Menyambung ke room " + c + "…") } catch (e) {}
     leave();
   }
 
@@ -204,6 +205,7 @@
   }
   function applyData(rq, iv, fl) {
     const old = FL.join(",");
+    loaded = true;
     reqs = rq; invs = iv; FL = Object.keys(fl).filter(k => fl[k] === true);
     notify(); badge();
     if (isOpen()) { loadMissing(); render(); if (FL.join(",") !== old) pollPres() }
@@ -219,7 +221,7 @@
     if (!U() || document.hidden || !isOpen() || pbusy) return;
     pbusy = true;
     try { await Promise.all(FL.map(async k => { try { pres[k] = await api("presence/" + k, "GET", undefined, 5000) } catch (e) {} })) }
-    finally { pbusy = false }
+    finally { pbusy = false; presOk = true }
     render();
   }
   function loop() { pollBase().finally(() => { timer = setTimeout(loop, esLive >= 3 ? 20000 : isOpen() ? 3000 : 6000) }) }
@@ -341,7 +343,7 @@
   }
 
   function rowF(f) {
-    const p = F[f] || { u: "…", a: 0 }, s = FST(f), here = inMyRoom(f);
+    const p = F[f] || { u: "…", a: 0 }, s = presOk ? FST(f) : { k: "off", t: "Memuat…" }, here = presOk && inMyRoom(f);
     let b = "";
     if (here) b = '<span class="frhere">✓ Di lobi</span>';
     else if (s.k === "lob") b = '<button class="frgo" data-a="go" title="Ikuti ke lobi"' + (s.full ? " disabled" : "") + ">" + (s.full ? "Penuh" : "Ikuti") + "</button>";
@@ -359,10 +361,11 @@
   function render() {
     const D = g("frDock"); if (!D) return;
     const on = !!U(), body = g("frBody");
-    g("frOnl").textContent = on ? FL.filter(f => kfor(f) !== "off").length + " online" : "";
+    g("frOnl").textContent = on && presOk ? FL.filter(f => kfor(f) !== "off").length + " online" : "";
     g("frAddB").style.display = on ? "" : "none";
     if (!on) { setBody('<p class="frE">Fitur teman butuh akun online. Buka Profil, lalu pilih <b>Amankan akun</b>.</p>'); return }
     if (view === "prof") { drawProf(); return }
+    if (!loaded) { setBody('<p class="frE">Memuat teman…</p>'); return }
     const rq = Object.keys(reqs);
     const fl = FL.slice().sort((a, b) => ORD[kfor(a)] - ORD[kfor(b)] || String(F[a] && F[a].u).localeCompare(String(F[b] && F[b].u)));
     let h = "";
@@ -519,7 +522,12 @@
       const r = (sessionStorage.getItem("ttJoin") || "").split("|"); sessionStorage.removeItem("ttJoin");
       if (Date.now() - (+r[1] || 0) < 60000) j = r[0];
     } catch (e) {}
-    if (ROOM.test(j)) setTimeout(() => { try { if (!room && scr === "menu") { joining = true; tryEnter(j).finally(() => { joining = false }) } } catch (e) {} }, 50);
+    setTimeout(() => { loaded = true; render() }, 6000);   /* kalau API lambat/gagal, jangan "Memuat…" selamanya */
+    if (ROOM.test(j)) setTimeout(() => {
+      let go = false; try { go = !room && scr === "menu" } catch (e) {}
+      if (go) { joining = true; tryEnter(j).finally(() => { joining = false; vr() }) } else vr();
+    }, 50);
+    else vr();
   }
 
   build();

@@ -790,7 +790,7 @@ try{const r=new URLSearchParams(location.search).get("r");if(r){$("cd").value=r.
 
 $("bRdy").onclick=()=>{const r=!me.ready;SFX.ready(r);push({ready:r});if(!solo){$("bRdy").textContent=r?"BATAL SIAP":"SIAP";$("bRdy").classList.toggle("b",r)}lastSig="";sync()};
 $("rc").onclick=()=>{try{navigator.clipboard.writeText(code);$("cpy").textContent="Kode disalin"}catch(e){}};
-function leave(){try{window.ttFr&&ttFr.leaving&&ttFr.leaving()}catch(e){}stopBots();clearInterval(tick);if(off)off();if(offC)offC();if(room)room.leave();room=null;location.reload()}
+function leave(){try{window.ttVeil&&ttVeil.show("Kembali ke menu…")}catch(e){}try{window.ttFr&&ttFr.leaving&&ttFr.leaving()}catch(e){}stopBots();clearInterval(tick);if(off)off();if(offC)offC();if(room)room.leave();room=null;location.reload()}
 $("bBack").onclick=leave;$("bMenu").onclick=leave;$("bQuit").onclick=leave;
 $("bAgain").onclick=()=>{reset(me.round+1);show("s-lobby");sync()};
 function theme(t){document.body.classList.toggle("night",t==="night");document.querySelectorAll("#thm button").forEach(b=>b.classList.toggle("on",b.dataset.th===t));try{localStorage.setItem("mnT",t)}catch(e){}}
