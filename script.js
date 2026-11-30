@@ -185,12 +185,19 @@ function sync(){
 let fitH=0,fitK="";
 try{const _tw=document.getElementById("towers");if(window.ResizeObserver&&_tw)new ResizeObserver(()=>{fitH=0;fitK=""}).observe(_tw)}catch(e){}
 addEventListener("resize",()=>{fitH=0;fitK=""});
-function fit(ps){const T=$("towers");let mx=G.m==="race"?G.fl:15;for(const p of ps){const v=(p.floors||0)+2;if(v>mx)mx=v}
-  const k=mx+"|"+(fitH||0);if(fitH&&k===fitK)return;
-  if(!fitH)fitH=T.clientHeight;const H=fitH;fitK=mx+"|"+H;
-  const fh=Math.max(4,Math.min(32,(H-92-2*mx)/(mx+2.2)));T.style.setProperty("--fh",fh+"px");T.classList.toggle("xs",fh<13)}
+/* tinggi lantai TETAP (tidak gepeng). Kalau menara melewati layar, tiang crane ikut memanjang
+   dan kamera (tanah, bukit, menara) bergeser turun mengikuti puncak menara tertinggi. */
+let camX=0;
+function fit(ps){const T=$("towers");let cur=0;for(const p of ps){const v=p.floors||0;if(v>cur)cur=v}
+  const k=cur+"|"+(fitH||0)+"|"+G.m+"|"+G.fl;if(fitH&&k===fitK)return;
+  if(!fitH)fitH=Math.max(120,T.clientHeight-camX);const H=fitH;fitK=cur+"|"+H+"|"+G.m+"|"+G.fl;
+  const B=G.m==="race"?Math.min(G.fl||15,15):15;
+  const fh=Math.max(14,Math.min(32,(H-92-2*B)/(B+2.2)));
+  const c=cur+3,need=92+2*c+fh*(c+2.2),x=Math.max(0,Math.round(need-H));
+  T.style.setProperty("--fh",fh+"px");T.classList.toggle("xs",fh<13);
+  if(x!==camX){camX=x;const sc=$("scene");if(sc)sc.style.setProperty("--cam",x+"px")}}
 /* game */
-function launch(ps){startAt=1;const c=eff(ps);G={m:c.m,d:c.d,t:c.t,s:c.s|0,mp:c.mp|0,fl:FLS[c.d]};G.sk=!!(G.s&&ps.length>1);list=mkList();idx=0;fc=0;seen={};lastSk=-1;
+function launch(ps){startAt=1;camX=0;fitK="";{const sc=$("scene");if(sc)sc.style.setProperty("--cam","0px")}const c=eff(ps);G={m:c.m,d:c.d,t:c.t,s:c.s|0,mp:c.mp|0,fl:FLS[c.d]};G.sk=!!(G.s&&ps.length>1);list=mkList();idx=0;fc=0;seen={};lastSk=-1;
   for(const k in tws){tws[k].el.remove();delete tws[k]}
   show("s-game");if(typeof warOn==="function")warOn(G.mp|0,ps.filter(p=>!p.fin).map(p=>p.id));if(typeof bnOn==="function")bnOn(G.mp|0,ps.filter(p=>!p.fin).map(p=>p.id));if(typeof dmOn==="function")dmOn(G.mp|0);$("cw").innerHTML='<span class="rdy">Bersiap…</span>';$("nx").textContent="";
   $("tm").innerHTML=G.m==="time"?"<small>WAKTU</small><b>"+G.t+"</b>":"<small>WAKTU</small><b>0:00</b>";$("wpm").innerHTML="<small>KECEPATAN</small><b>0</b>";stat();$("bar").style.width="0";$("skm").classList.toggle("hide",!G.sk);sync();

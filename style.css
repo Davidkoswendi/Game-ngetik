@@ -1081,3 +1081,13 @@ body.lite .lgt em,body.lite .lgt b{filter:none}
 .gfab{display:none;position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:max(14px,env(safe-area-inset-bottom,0px));z-index:60;width:48px;height:48px;padding:0;border:0;border-radius:50%;font-size:24px;line-height:48px;text-align:center;cursor:pointer;color:#fff;background:rgba(30,18,90,.82);box-shadow:0 3px 0 rgba(0,0,0,.35),0 0 0 2px rgba(255,255,255,.25),0 6px 16px rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent;transition:transform .15s}
 body.inlobby .gfab{display:block}
 .gfab:hover{transform:scale(1.08)}.gfab:active{transform:scale(.92)}.gfab:hover{animation:gsp 3s linear infinite}
+/* ===== kamera menara tinggi =====
+   Lantai tidak lagi dipadatkan (gepeng). Saat menara melewati layar, area menara memanjang ke atas
+   (tiang crane ikut tinggi), lalu seluruh dunia (tanah, bukit, menara, kru) digeser turun dengan halus
+   supaya puncak menara tetap terlihat. --cam diatur oleh fit() di script.js. */
+#scene{--cam:0px}
+#scene .towers{top:calc(68px - var(--cam))}
+#scene .towers,#scene .ground,#scene #crew{transform:translateY(var(--cam));transition:transform .7s cubic-bezier(.25,.9,.3,1)}
+#scene .hills{transform:translateY(calc(var(--cam)*.6));transition:transform .7s cubic-bezier(.25,.9,.3,1)}
+#scene .bgm{transform:translateY(calc(var(--cam)*.35));transition:transform .7s cubic-bezier(.25,.9,.3,1)}
+@media (prefers-reduced-motion:reduce){#scene .towers,#scene .ground,#scene #crew,#scene .hills,#scene .bgm{transition:none}}
