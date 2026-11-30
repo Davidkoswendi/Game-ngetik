@@ -1,0 +1,232 @@
+/* profil.css: Profil sebagai halaman penuh dengan tab (Akun · Menara · Crane). Dipakai oleh profil.js.
+   Dimuat setelah akun.css/skin.css/crane.css supaya bisa menimpa ukuran lama yang dibuat untuk pop-up. */
+
+body.pgon{overflow:hidden}
+body.pgon .gfab{display:none!important}
+
+.pg{position:fixed;inset:0;z-index:9300;display:flex;flex-direction:column;color:#fff;text-shadow:none;
+  background:
+    radial-gradient(1200px 500px at 50% -10%,rgba(255,210,63,.14),transparent 60%),
+    radial-gradient(800px 600px at 100% 100%,rgba(59,155,255,.18),transparent 60%),
+    linear-gradient(180deg,#2c1a7a,#160c4a);
+  animation:pgIn .32s cubic-bezier(.2,1,.3,1) both}
+.pg.out{animation:pgOut .2s ease-in both}
+@keyframes pgIn{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+@keyframes pgOut{to{opacity:0;transform:translateX(40px)}}
+#pProf.pg{width:auto;max-height:none;border:0;border-radius:0;box-shadow:none}
+
+/* ---------- header ---------- */
+.pgh{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;
+  padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top,0px));
+  background:rgba(14,8,50,.55);border-bottom:1px solid rgba(255,255,255,.1);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.pgh>b{font-size:20px;color:var(--gold,#ffd23f);text-shadow:0 3px 0 rgba(0,0,0,.3);white-space:nowrap}
+.pgb{justify-self:start;display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:15px;color:#fff;cursor:pointer;
+  border:0;border-radius:12px;padding:8px 14px 8px 10px;background:rgba(255,255,255,.12);transition:background .15s,transform .15s}
+.pgb i{font-style:normal;font-size:24px;line-height:16px;margin-top:-3px}
+.pgb:hover{background:rgba(255,255,255,.22);transform:translateX(-2px)}
+.pgb:focus-visible,.pgtabs button:focus-visible,.pgnext:focus-visible{outline:3px solid var(--gold,#ffd23f);outline-offset:2px}
+.pgsv{justify-self:end;font-size:12px;opacity:.6;white-space:nowrap;transition:color .2s,opacity .2s}
+.pgsv.ok{opacity:1;color:#8ff0b0}
+
+/* ---------- isi ---------- */
+.pgw{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  width:100%;max-width:1040px;margin:0 auto;box-sizing:border-box;padding:16px 16px max(24px,env(safe-area-inset-bottom,0px));
+  display:grid;grid-template-columns:1fr;gap:14px;align-content:start}
+.pgm{min-width:0;display:flex;flex-direction:column;gap:12px}
+
+/* kartu identitas */
+.pghero{border:1px solid rgba(255,255,255,.12)}
+.pgnow{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;margin-top:8px}
+.pgnow span{display:flex;flex-direction:column;align-items:center;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.08);min-width:0}
+.pgnow small{font-size:10.5px;opacity:.65;letter-spacing:.3px}
+.pgnow b{font-size:12.5px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pfTw{transform-origin:50% 100%}
+
+/* tab */
+.pgtabs{position:sticky;top:-16px;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:5px;margin:-4px 0 0;
+  border-radius:16px;background:rgba(14,8,50,.88);box-shadow:0 6px 16px rgba(5,2,30,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.pgtabs button{display:flex;align-items:center;justify-content:center;gap:7px;font:inherit;font-size:15px;color:rgba(255,255,255,.8);cursor:pointer;
+  border:0;border-radius:12px;padding:11px 6px;background:none;transition:background .18s,color .18s,transform .15s}
+.pgtabs button i{font-style:normal;font-size:18px}
+.pgtabs button:hover{background:rgba(255,255,255,.1)}
+.pgtabs button.on{background:var(--gold,#ffd23f);color:var(--dk,#2a1b5e);box-shadow:0 3px 0 #c99a00}
+
+/* panel */
+.pgp{display:none}
+.pgp.on{display:flex;animation:pgTab .28s ease-out both}
+@keyframes pgTab{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.pg .pfk{border:1px solid rgba(255,255,255,.08)}
+.pg .pft b{font-size:17px}
+
+/* tombol lanjut ke tab berikutnya */
+.pgnx{display:flex;justify-content:flex-end}
+.pgnext{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:14px;color:#fff;cursor:pointer;border:0;border-radius:12px;
+  padding:10px 14px;background:rgba(255,255,255,.1);transition:background .15s,transform .15s}
+.pgnext i{font-style:normal;font-size:18px;line-height:1}
+.pgnext:hover{background:rgba(255,255,255,.2);transform:translateX(2px)}
+.pgnext.done{background:#2fcf73;box-shadow:0 4px 0 #16914b}
+.pgnext.done:hover{background:#38db7e}
+
+/* kartu skin: lebih jelas mana yang dipakai */
+.pg .skc,.pg .cks button{padding-top:10px}
+.pg .skc.on b,.pg .cks button.on b{color:var(--gold,#ffd23f)}
+.pg .skc:active,.pg .cks button:active{transform:scale(.96)}
+
+/* ---------- HP ---------- */
+@media (max-width:699px){
+  .pgh{padding-left:10px;padding-right:12px}
+  .pgh>b{font-size:18px}
+  .pgsv{font-size:11px}
+  .pgb span{display:none}
+  .pgb{padding:6px 12px}
+  .pgw{padding:12px 12px max(20px,env(safe-area-inset-bottom,0px));gap:12px}
+  .pgtabs{top:-12px}
+  .pgtabs button{font-size:14px;padding:10px 4px;gap:5px}
+  #pProf .pfl{padding-top:22px}
+  #pProf .pfpv{grid-row:1/3}
+  #pProf .pgnow{grid-column:1/-1;grid-row:3;margin-top:10px}
+  #pProf .pfs{grid-column:1/-1}
+}
+@media (max-width:360px){.pgsv{display:none}.pgh{grid-template-columns:auto 1fr}.pgh>b{text-align:center}}
+
+/* ---------- laptop: kartu identitas di kiri (tetap terlihat), pilihan di kanan ---------- */
+@media (min-width:800px){
+  .pgw{grid-template-columns:300px 1fr;gap:22px;padding:22px 24px 32px}
+  .pghero{position:sticky;top:0;align-self:start;padding-top:28px}
+  .pghero .pfpv{height:200px}
+  .pgtabs{top:-22px}
+  .pg .sks,.pg .cks{gap:10px}
+}
+@media (min-width:1000px){
+  .pg .sks{grid-template-columns:repeat(3,1fr)}
+  .pg .skv{height:90px}
+}
+
+@media (prefers-reduced-motion:reduce){.pg,.pg.out,.pgp.on{animation:none}}
+
+/* =====================================================================
+   POLES TAMPILAN v2: panggung pratinjau, tab dengan penanda geser, ikon bagian,
+   kartu skin bergaya "panggung mini", lencana "Dipakai".
+   ===================================================================== */
+
+/* latar halaman: bintang halus */
+.pg:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.55;
+  background:
+    radial-gradient(1.5px 1.5px at 12% 18%,#fff 50%,transparent 51%),
+    radial-gradient(1px 1px at 28% 62%,#fff 50%,transparent 51%),
+    radial-gradient(1.5px 1.5px at 46% 30%,#fff 50%,transparent 51%),
+    radial-gradient(1px 1px at 64% 78%,#fff 50%,transparent 51%),
+    radial-gradient(1.5px 1.5px at 82% 22%,#fff 50%,transparent 51%),
+    radial-gradient(1px 1px at 92% 58%,#fff 50%,transparent 51%),
+    radial-gradient(1px 1px at 6% 86%,#fff 50%,transparent 51%);
+  animation:pgTw 4s ease-in-out infinite alternate}
+.pg{isolation:isolate}
+@keyframes pgTw{to{opacity:.25}}
+
+/* status simpan jadi pil kecil */
+.pgsv{padding:5px 10px;border-radius:99px;background:rgba(255,255,255,.07)}
+.pgsv.ok{background:rgba(47,207,115,.18);animation:pgOk .4s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pgOk{from{transform:scale(.8)}}
+
+/* ---------- kartu identitas ---------- */
+.pghero{overflow:hidden;border:0;border-radius:24px;padding:0 0 16px!important;
+  background:linear-gradient(180deg,rgba(54,34,140,.95),rgba(26,15,80,.95));
+  box-shadow:0 0 0 1px rgba(255,255,255,.12),0 16px 40px rgba(5,2,30,.45)}
+.pghero>*:not(.pgstage){margin-left:16px;margin-right:16px}
+.pghero>.pfs,.pghero>.pgnow{width:auto}
+/* panggung: langit senja + bukit + tanah, menara berdiri di atasnya */
+.pgstage{position:relative;width:100%;overflow:hidden;isolation:isolate;
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 100%,rgba(255,210,63,.35),transparent 70%),
+    linear-gradient(180deg,#2a2a8a 0,#5b4bc4 55%,#ff9a7a 100%)}
+.pgstage:before{content:"";position:absolute;left:-10%;right:-10%;bottom:10px;height:38%;z-index:-1;
+  background:radial-gradient(ellipse 30% 100% at 20% 100%,#3a2f8f 98%,transparent 100%),radial-gradient(ellipse 35% 90% at 80% 100%,#322783 98%,transparent 100%);opacity:.9}
+.pgstage:after{content:"";position:absolute;left:0;right:0;bottom:0;height:12px;z-index:-1;
+  background:linear-gradient(180deg,#46c46e,#2a8f4e 50%,#7a4a2a 50%)}
+.pg .pgstage .pfpv{border-bottom:0;padding-top:30px;padding-bottom:12px}
+.pghero .ab{margin-top:-30px!important;position:relative;z-index:2;box-shadow:inset 0 -5px 0 rgba(0,0,0,.2),0 0 0 4px #2c1a7a,0 0 0 7px rgba(255,255,255,.35)}
+.pghero .pfn{font-size:26px}
+
+/* sedang dipakai */
+.pgnow span{position:relative;align-items:flex-start;padding:8px 10px 8px 34px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08)}
+.pgnow span:before{position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:16px}
+.pgnow span:nth-child(1):before{content:"🏰"}
+.pgnow span:nth-child(2):before{content:"🏗️"}
+.pgnow b{color:var(--gold,#ffd23f)}
+
+/* statistik dengan ikon */
+.pg .pfs div{position:relative;padding:10px 2px 8px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.06)}
+.pg .pfs div:before{display:block;font-size:16px;line-height:1;margin-bottom:3px}
+.pg .pfs div:nth-child(1):before{content:"🎮"}
+.pg .pfs div:nth-child(2):before{content:"🏆"}
+.pg .pfs div:nth-child(3):before{content:"⚡"}
+
+/* ---------- tab dengan penanda geser ---------- */
+.pgtabs{--i:1;isolation:isolate}
+.pgtabs:before{content:"";position:absolute;z-index:-1;top:5px;bottom:5px;left:5px;width:calc((100% - 18px)/3);border-radius:12px;
+  background:linear-gradient(180deg,#ffe066,var(--gold,#ffd23f));box-shadow:0 3px 0 #c99a00,0 6px 14px rgba(255,200,40,.3);
+  transform:translateX(calc(var(--i)*(100% + 4px)));transition:transform .32s cubic-bezier(.3,1.3,.5,1)}
+.pgtabs button.on{background:none;box-shadow:none}
+.pgtabs button i{transition:transform .25s}
+.pgtabs button.on i{transform:scale(1.18) rotate(-6deg)}
+
+/* ---------- kartu bagian ---------- */
+.pg .pfk{padding:16px;border-radius:20px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(0,0,0,.2));border:1px solid rgba(255,255,255,.09)}
+.pg .pft{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center}
+.pg .pft b{display:contents}
+.pgi{grid-row:1/3;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;font-style:normal;font-size:20px;
+  background:linear-gradient(135deg,var(--g),color-mix(in srgb,var(--g) 55%,#000));box-shadow:inset 0 -3px 0 rgba(0,0,0,.2),0 4px 10px color-mix(in srgb,var(--g) 40%,transparent)}
+.pg .pft small{grid-column:2}
+.pg .pfk .pft{font-size:17px}
+.pg .pfk .pft:first-line{font-weight:800}
+
+/* warna menara */
+.pg .pfk .sw{gap:10px}
+.pg .pfk .sw button{max-width:50px;transition:transform .18s cubic-bezier(.3,1.6,.5,1),box-shadow .18s}
+.pg .pfk .sw button.on{box-shadow:0 0 0 3px #1d1160,0 0 0 6px var(--gold,#ffd23f),0 0 18px var(--c)}
+
+/* ---------- kartu skin: panggung mini ---------- */
+.pg .skc,.pg .cks button{overflow:visible;border:2px solid rgba(255,255,255,.08);border-radius:16px;
+  background:linear-gradient(180deg,rgba(110,90,230,.32) 0,rgba(60,40,150,.25) 62%,rgba(0,0,0,.3) 62%);
+  transition:transform .18s cubic-bezier(.3,1.5,.5,1),border-color .18s,box-shadow .18s,background .18s}
+.pg .skc:hover,.pg .cks button:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.3);background:linear-gradient(180deg,rgba(130,110,250,.4) 0,rgba(70,50,170,.3) 62%,rgba(0,0,0,.3) 62%);box-shadow:0 8px 18px rgba(5,2,30,.35)}
+.pg .skc.on,.pg .cks button.on{border-color:var(--gold,#ffd23f);
+  background:linear-gradient(180deg,rgba(255,210,63,.28) 0,rgba(120,80,200,.28) 62%,rgba(0,0,0,.3) 62%);
+  box-shadow:0 0 0 3px rgba(255,210,63,.25),0 8px 22px rgba(255,190,40,.25)}
+.pg .skc.on:after,.pg .cks button.on:after{content:"✓ Dipakai";top:-9px;right:50%;left:auto;transform:translateX(50%);width:auto;height:auto;padding:2px 9px;
+  border-radius:99px;font-size:10.5px;line-height:16px;letter-spacing:.3px;white-space:nowrap;color:#1d1160;background:var(--gold,#ffd23f);box-shadow:0 2px 0 #c99a00}
+.pg .skv{position:relative}
+.pg .skv:after{content:"";position:absolute;left:18%;right:18%;bottom:-3px;height:5px;border-radius:50%;background:rgba(0,0,0,.35);filter:blur(1px)}
+.pg .cpv{border-bottom-color:rgba(255,255,255,.12)}
+.pg .skc b{font-size:12.5px}
+
+/* tombol hijau di kartu: sedikit lebih ramping */
+.pg .pfk .btn{border-radius:14px}
+
+/* ---------- penyesuaian HP ---------- */
+@media (max-width:699px){
+  #pProf .pghero{display:grid;grid-template-columns:140px 1fr;column-gap:12px;row-gap:2px;padding:0 0 14px!important;text-align:left;align-items:center}
+  #pProf .pgstage{grid-column:1/-1;grid-row:1}
+  #pProf .pgstage .pfpv{height:150px;padding-top:24px}
+  #pProf .pghero .ab{display:inline-flex;grid-column:1;grid-row:2/4;justify-self:center;--s:58px!important;margin:-26px 0 0!important}
+  #pProf .pfn{grid-column:2;grid-row:2;margin:8px 16px 0 0;font-size:22px}
+  #pProf .pghero>small{grid-column:2;grid-row:3;margin:0 16px 0 0}
+  #pProf .pgnow{grid-column:1/-1;grid-row:4}
+  #pProf .pfs{grid-column:1/-1;grid-row:5}
+  .pghero>*:not(.pgstage){margin-left:14px;margin-right:14px}
+  .pg .pfk{padding:14px}
+  .pgi{width:36px;height:36px;font-size:18px}
+}
+@media (min-width:800px){
+  .pg .pgstage .pfpv{height:210px}
+}
+@media (prefers-reduced-motion:reduce){.pg:before{animation:none}.pgtabs:before{transition:none}}
+body.lite .pg:before{display:none}
+
+/* perbaikan tata letak */
+.pghero>.pfs,.pghero>.pgnow{align-self:stretch}
+.pg .pgstage .pfpv{padding-top:44px}
+@media (max-width:799px){.pgw{display:flex;flex-direction:column}.pgw>*{flex:none}}
+@media (max-width:699px){#pProf .pgstage .pfpv{height:170px;padding-top:40px}}
+@media (min-width:800px){.pg .pgstage .pfpv{height:230px}}
+@media (min-width:700px){.pg .pgstage .pfcr{top:14px}}

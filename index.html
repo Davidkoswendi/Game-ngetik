@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="zeus.css">
 <link rel="stylesheet" href="perf.css">
 <link rel="stylesheet" href="lab.css">
+<link rel="stylesheet" href="profil.css">
 <style id="ttVeilCss">
 /* tirai pemuat: menutupi "tampilan awal" saat halaman dimuat ulang (keluar/pindah lobi), lalu memudar halus */
 html.ttv::before{content:attr(data-tt);position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding-top:96px;text-align:center;font:700 17px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35);background:radial-gradient(circle at 50% 30%,#4a2fc0 0,#1d1160 55%,#0e0838 100%)}
@@ -165,46 +166,6 @@ setTimeout(function(){V.release()},30000)})();
   </div>
   <button class="btn g" data-x="1">Mengerti, ayo main!</button>
 </section>
-<section class="mc hide" id="pProf" role="dialog" aria-label="Profil">
-  <header class="mh"><b>Profil Saya</b><button class="mx" data-x="1" aria-label="Tutup">✕</button></header>
-  <div class="mb pfg">
-    <aside class="pfl">
-      <div class="pfpv" id="pfTw" aria-hidden="true"></div>
-      <i class="ab" id="pfAv" style="--c:#ff7a30;--s:64px">?</i>
-      <b class="pfn" id="pfN">-</b>
-      <small id="pfD"></small>
-      <div class="pfs"><div><b id="sG">0</b><small>Main</small></div><div><b id="sW">0</b><small>Menang</small></div><div><b id="sB">0</b><small>WPM terbaik</small></div></div>
-    </aside>
-    <div class="pfr">
-      <div class="pfk" id="pfUp" style="display:none">
-        <div class="pft"><b>Amankan akunmu</b><small>Buat kata sandi supaya bisa masuk dari perangkat lain</small></div>
-        <div class="pfc"><input id="pfPw" type="password" maxlength="64" placeholder="Kata sandi (min. 6)" autocomplete="new-password"></div>
-        <button class="btn g" id="pfUpB" type="button">Amankan akun</button>
-        <p class="pfm" id="pfUpM"></p>
-      </div>
-      <div class="pfk">
-        <div class="pft"><b>Nama pemain</b><small>Tampil di room dan papan hasil</small></div>
-        <div class="pfc"><input id="pfNm" maxlength="12" placeholder="Nama baru" autocomplete="off" spellcheck="false"><span class="pfcn" id="pfCn">0/12</span></div>
-        <button class="btn g" id="pfNmB" type="button" disabled>Simpan nama</button>
-        <p class="pfm" id="pfMsg"></p>
-      </div>
-      <div class="pfk">
-        <div class="pft"><b>Warna menara</b><small>Terlihat oleh semua pemain di room</small></div>
-        <div class="sw" id="pfSw"></div>
-      </div>
-      <div class="pfk">
-        <div class="pft"><b>Skin menara</b><small>Gaya bangunan menaramu, terlihat oleh semua pemain</small></div>
-        <div class="sks" id="pfSk"></div>
-      </div>
-      <div class="pfk">
-        <div class="pft"><b>Skin crane</b><small>Mesin pembuat menaramu, terpisah dari skin menara</small></div>
-        <div class="cks" id="pfCs"></div>
-      </div>
-      <button class="pfo" id="pfOut" type="button">Keluar &amp; hapus akun</button>
-    </div>
-  </div>
-  <button class="btn g" data-x="1">Selesai</button>
-</section>
 <section class="mc hide" id="pSet" role="dialog" aria-label="Pengaturan">
   <header class="mh"><b>Pengaturan</b><button class="mx" data-x="1" aria-label="Tutup">✕</button></header>
   <div class="mb">
@@ -222,6 +183,60 @@ setTimeout(function(){V.release()},30000)})();
   <button class="btn g" data-x="1">Selesai</button>
 </section>
 </div>
+<section class="pg hide" id="pProf" role="dialog" aria-modal="true" aria-labelledby="pgT">
+  <header class="pgh">
+    <button class="pgb" id="pgBack" type="button" aria-label="Kembali ke menu"><i>‹</i><span>Menu</span></button>
+    <b id="pgT">Profil Saya</b>
+    <span aria-hidden="true"></span>
+  </header>
+  <div class="pgw">
+    <aside class="pfl pghero">
+      <div class="pgstage" aria-hidden="true"><div class="pfpv" id="pfTw"></div></div>
+      <i class="ab" id="pfAv" style="--c:#ff7a30;--s:64px">?</i>
+      <b class="pfn" id="pfN">-</b>
+      <small id="pfD"></small>
+      <div class="pfs"><div><b id="sG">0</b><small>Main</small></div><div><b id="sW">0</b><small>Menang</small></div><div><b id="sB">0</b><small>WPM terbaik</small></div></div>
+    </aside>
+    <div class="pgm">
+      <nav class="pgtabs" id="pgTabs" role="tablist" aria-label="Bagian profil">
+        <button type="button" role="tab" data-p="akun" id="tbAkun" aria-controls="ppAkun"><i>👤</i><span>Akun</span></button>
+        <button type="button" role="tab" data-p="menara" id="tbMenara" aria-controls="ppMenara"><i>🏰</i><span>Menara</span></button>
+        <button type="button" role="tab" data-p="crane" id="tbCrane" aria-controls="ppCrane"><i>🏗️</i><span>Crane</span></button>
+      </nav>
+      <div class="pgp pfr" data-p="akun" id="ppAkun" role="tabpanel" aria-labelledby="tbAkun">
+        <div class="pfk" id="pfUp" style="display:none">
+          <div class="pft"><b><i class="pgi" style="--g:#2fcf73">🔒</i>Amankan akunmu</b><small>Buat kata sandi supaya bisa masuk dari perangkat lain</small></div>
+          <div class="pfc"><input id="pfPw" type="password" maxlength="64" placeholder="Kata sandi (min. 6)" autocomplete="new-password"></div>
+          <button class="btn g" id="pfUpB" type="button">Amankan akun</button>
+          <p class="pfm" id="pfUpM"></p>
+        </div>
+        <div class="pfk">
+          <div class="pft"><b><i class="pgi" style="--g:#3b9bff">✏️</i>Nama pemain</b><small>Tampil di room dan papan hasil</small></div>
+          <div class="pfc"><input id="pfNm" maxlength="12" placeholder="Nama baru" autocomplete="off" spellcheck="false"><span class="pfcn" id="pfCn">0/12</span></div>
+          <button class="btn g" id="pfNmB" type="button" disabled>Simpan nama</button>
+          <p class="pfm" id="pfMsg"></p>
+        </div>
+        <button class="pfo" id="pfOut" type="button">Keluar &amp; hapus akun</button>
+      </div>
+      <div class="pgp pfr" data-p="menara" id="ppMenara" role="tabpanel" aria-labelledby="tbMenara">
+        <div class="pfk">
+          <div class="pft"><b><i class="pgi" style="--g:#ff5fa2">🎨</i>Warna menara</b><small>Terlihat oleh semua pemain di room</small></div>
+          <div class="sw" id="pfSw"></div>
+        </div>
+        <div class="pfk">
+          <div class="pft"><b><i class="pgi" style="--g:#ffb02e">🏰</i>Skin menara</b><small>Gaya bangunan menaramu. Ketuk untuk langsung memakai</small></div>
+          <div class="sks" id="pfSk"></div>
+        </div>
+      </div>
+      <div class="pgp pfr" data-p="crane" id="ppCrane" role="tabpanel" aria-labelledby="tbCrane">
+        <div class="pfk">
+          <div class="pft"><b><i class="pgi" style="--g:#8a6bff">🏗️</i>Skin crane</b><small>Mesin pembuat menaramu, terpisah dari skin menara</small></div>
+          <div class="cks" id="pfCs"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 <button class="gfab" id="bSetF" type="button" aria-label="Pengaturan">⚙️</button>
 <div class="conf" id="conf"></div>
 <script src="audio.js"></script>
@@ -245,5 +260,6 @@ setTimeout(function(){V.release()},30000)})();
 <script src="intro.js"></script>
 <script src="perf.js"></script>
 <script src="lab.js"></script>
+<script src="profil.js"></script>
 </body>
 </html>
