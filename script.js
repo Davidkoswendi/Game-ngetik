@@ -15,7 +15,7 @@ const ST={far:1,txu:1,txr:1,lite:null};try{Object.assign(ST,JSON.parse(localStor
 if(ST.lite==null){const hc=navigator.hardwareConcurrency||8,dm=navigator.deviceMemory||8;ST.lite=(hc<=4||dm<=4||(innerWidth<800&&hc<=6))?1:0}
 const put=(id,h)=>{const e=$(id);if(e.innerHTML!==h)e.innerHTML=h},nop=()=>{};
 function ambient(on){on=!!on;if(on===ambient.on)return;ambient.on=on;if(on)siteInit();else{(siteInit.iv||[]).forEach(clearInterval);siteInit.iv=[]}}ambient.on=true;
-const me={id:Math.random().toString(36).slice(2,8),jt:Date.now(),host:false,name:"",av:0,ready:false,floors:0,fin:0,lastAt:0,round:0,cfg:{...DEF}};
+const me={id:Math.random().toString(36).slice(2,8),jt:Date.now(),host:false,name:"",av:0,ts:0,cs:0,ready:false,floors:0,fin:0,lastAt:0,round:0,cfg:{...DEF}};
 let room=null,code="",solo=false,off=null,offC=null,connOk=false,scr="menu",started=false,over=false,ended=false,startAt=0,list=[],idx=0,combo=0,t0=0,tick=null,typed=0,okc=0,prevLen=0,lastSig="",myWpm=0,G={m:"race",d:1,t:60,fl:15,s:0},fc=0,seen={},lastSk=-1;
 let dz=null;const tws={},dws={};let skq=0,pickOn=false,pickTo=0,pickSet=[];
 let ck=0,lkC=0,tbEnd=0;const tbOn=()=>tbEnd>Date.now();
@@ -144,7 +144,7 @@ async function enter(c,isSolo,hostMode){
       }else{room=await peerNet(c,false);
         /* ronde harus sama dengan host, kalau tidak pemain saling tidak terlihat (peersNow memfilter per ronde) */
         for(let k=0;k<20;k++){const h=room.peers().map(p=>p.presence).find(p=>p&&p.host&&p.id!==me.id);if(h){r0=h.round|0;break}await new Promise(r=>setTimeout(r,100))}}
-      await room.presence({id:me.id,jt:me.jt,host:me.host,name:nm,av:me.av,ready:false,floors:0,fin:0,lastAt:0,round:r0,cfg:me.cfg});
+      await room.presence({id:me.id,jt:me.jt,host:me.host,name:nm,av:me.av,ts:me.ts|0,cs:me.cs|0,ready:false,floors:0,fin:0,lastAt:0,round:r0,cfg:me.cfg});
     }catch(e){$("err").textContent=typeof e==="string"?e:"Gagal masuk room ("+(e&&e.code||"error")+"). Coba lagi.";lock(false);room=null;return}
     lock(false);$("err").textContent=""}
   reset(r0);
@@ -154,7 +154,7 @@ async function enter(c,isSolo,hostMode){
 function stLine(){const n=peersNow().length;$("st").textContent=connOk?"Online, "+n+" pemain di room":"Menyambung ke room…";$("st").classList.toggle("ok",connOk)}
 function push(p){Object.assign(me,p);if(room)room.presence(p)}
 function reset(r0){if(typeof lgStop==="function")lgStop(true);if(typeof warOff==="function")warOff();if(typeof bnOff==="function")bnOff();if(typeof dmOff==="function")dmOff();dz=null;frzEnd(true);ck=0;lkC=0;tbEnd=0;tbcRm();me.round=r0;skq=0;pickOn=false;clearTimeout(pickTo);$("pick").classList.add("hide");idx=0;fc=0;seen={};lastSk=-1;over=false;ended=false;started=false;startAt=0;combo=0;typed=0;okc=0;prevLen=0;clearInterval(tick);clearInterval(crew.iv);lastSig="";
-  push({ready:false,floors:0,fin:0,lastAt:0,round:r0,av:me.av,name:me.name,atk:null,sh:0,bf:0,lk:0,dg:0,bt:0,btn:0,bots:(stopBots(),BOTS.forEach(b=>Object.assign(b,{floors:0,fin:0,lastAt:0,atk:null,sh:0,bf:0,cb:0,i:0,dis:0,tb:0,lk:0,dg:0,bt:0,btn:0})),botCopy())});
+  push({ready:false,floors:0,fin:0,lastAt:0,round:r0,av:me.av,ts:me.ts|0,cs:me.cs|0,name:me.name,atk:null,sh:0,bf:0,lk:0,dg:0,bt:0,btn:0,bots:(stopBots(),BOTS.forEach(b=>Object.assign(b,{floors:0,fin:0,lastAt:0,atk:null,sh:0,bf:0,cb:0,i:0,dis:0,tb:0,lk:0,dg:0,bt:0,btn:0})),botCopy())});
   for(const k in tws){tws[k].el.remove();delete tws[k]}
   $("conf").innerHTML="";$("bRdy").textContent=solo?"MULAI":"SIAP";$("bRdy").classList.remove("b");$("typ").value="";$("typ").disabled=true;$("lmsg").textContent=""}
 function peersNow(){let a=room?room.peers().filter(p=>p.presence&&p.presence.id).map(p=>p.presence):[me];a=a.flatMap(p=>[p].concat((p.bots||[]).map(b=>({...b,round:p.round,bot:1}))));return a.filter(p=>p.round===me.round).sort((a,b)=>(b.host?1:0)-(a.host?1:0)||(a.jt||0)-(b.jt||0)||(a.id<b.id?-1:1))}
@@ -254,11 +254,11 @@ function add(t){if(t.roof)t.roof.remove();
 function tower(p,map=tws,host=$("towers")){
   let t=map[p.id];
   if(!t){const el=document.createElement("div");el.className="tw in";
-    el.innerHTML='<div class="mast"></div><i class="bs"></i><div class="jib"></div><div class="stack"></div><div class="nm"></div><div class="hook"><i class="rope"></i><i class="blk"></i></div>';
+    el.innerHTML='<div class="mast"></div><i class="bs"></i><div class="jib"></div><div class="stack"></div><div class="nm"></div><div class="hook"><i class="rope"></i><i class="blk"><b class="bw"><s></s><s></s><s></s></b></i></div>';
     host.appendChild(el);
     t=map[p.id]={el,stack:el.querySelector(".stack"),hook:el.querySelector(".hook"),rope:el.querySelector(".rope"),blk:el.querySelector(".blk"),n:0,want:0,roof:null,L:4,v:0,th:0,om:0,st:"rise",ph:Math.random()*6,mine:false,sw:0,start:performance.now()+1350};
     el.animate([{transform:"translateY(60px) scale(.6)",opacity:0},{transform:"none",opacity:1}],{duration:600,easing:"cubic-bezier(.2,1.6,.4,1)"})}
-  const cc=COL[p.av%6],lb=p.name+(p.id===me.id?" (kamu)":"");if(t.cc!==cc){t.cc=cc;t.el.style.setProperty("--c",cc)}if(t.lb!==lb){t.lb=lb;t.el.querySelector(".nm").textContent=lb}t.mine=p.id===me.id;t.el.classList.toggle("me",t.mine);t.el.classList.toggle("bf",(p.bf|0)>0);lkBadge(t,p.lk|0);
+  const cc=COL[p.av%6],lb=p.name+(p.id===me.id?" (kamu)":"");if(t.cc!==cc){t.cc=cc;t.el.style.setProperty("--c",cc)}if(t.lb!==lb){t.lb=lb;t.el.querySelector(".nm").textContent=lb}t.mine=p.id===me.id;t.el.classList.toggle("me",t.mine);{const ts=(p.ts|0)%6;if(t.ts!==ts){t.ts=ts;t.el.dataset.sk=ts}}{const cs=(p.cs|0)%6;if(t.cs!==cs){t.cs=cs;t.el.dataset.cs=cs}}t.el.classList.toggle("bf",(p.bf|0)>0);lkBadge(t,p.lk|0);
   if(p.sh)ensureShield(t,false);else if(t.shd)shieldBreak(t,!(t.sk&&performance.now()-t.sk.at<4500));
   const n=p.floors||0;
   if(n<t.n)cut(t,t.n-n,map===dws&&!(t.sk&&performance.now()-t.sk.at<(t.sk.dur||5000)));
@@ -299,7 +299,7 @@ function landed(t,f,mine){
   if(!f.isConnected)return;SFX.land(mine,scr==="game");
   const els=[...t.stack.querySelectorAll(".fl")].slice(mine?-8:-3);
   els.forEach((e,i)=>{if(e!==f)e.animate([{transform:"none"},{transform:"scale(1.05,.86)"},{transform:"scale(.98,1.04)"},{transform:"none"}],{duration:420,delay:(els.length-i)*26})});
-  if(mine){fx(t,f,["•","·","○"],ST.lite?(ST.vl?1:3):(ST.hq?10:ST.mq?4:6),38);if(!ST.lite)fx(t,f,["✦","✧","★"],ST.hq?14:ST.mq?5:8,56)}else if(!ST.lite)fx(t,f,["•","✦"],3,40);if(t.tbo)tbLand(t,f);
+  if(window.skinFx);else if(mine){fx(t,f,["•","·","○"],ST.lite?(ST.vl?1:3):(ST.hq?10:ST.mq?4:6),38);if(!ST.lite)fx(t,f,["✦","✧","★"],ST.hq?14:ST.mq?5:8,56)}else if(!ST.lite)fx(t,f,["•","✦"],3,40);if(t.tbo)tbLand(t,f);try{if(window.skinFx)skinFx(t,f,mine)}catch(e){}
   const r=f.getBoundingClientRect(),b=t.el.getBoundingClientRect(),pl=document.createElement("span");
   pl.className="pt p";pl.textContent="+1";pl.style.left=(r.left-b.left+r.width/2-10)+"px";pl.style.top=(r.top-b.top-14)+"px";t.el.appendChild(pl);
   pl.animate([{transform:"translateY(0) scale(.5)",opacity:1},{transform:"translateY(-56px) scale(1.4)",opacity:0}],{duration:900,easing:"ease-out"}).onfinish=()=>pl.remove();
@@ -685,7 +685,7 @@ let BOTS=[],botsOn=false;const botTm={};
 const botCopy=()=>BOTS.map(b=>({...b}));
 function pubBots(){push({bots:botCopy()});sync()}
 function addBot(lv){const ps=peersNow();if(ps.length>=6)return;const used=new Set(ps.map(p=>p.name));let nm;do nm="Bot "+BN[Math.random()*BN.length|0];while(used.has(nm)&&used.size<BN.length+ps.length);
-  BOTS.push({id:"bot"+Math.random().toString(36).slice(2,7),name:nm,av:Math.random()*6|0,lv:lv|0,ready:true,floors:0,fin:0,lastAt:0,atk:null,sh:0,bf:0,cb:0,i:0,jt:Date.now()+BOTS.length});lastSig="";pubBots()}
+  BOTS.push({id:"bot"+Math.random().toString(36).slice(2,7),name:nm,av:Math.random()*6|0,ts:Math.random()*6|0,cs:Math.random()*6|0,lv:lv|0,ready:true,floors:0,fin:0,lastAt:0,atk:null,sh:0,bf:0,cb:0,i:0,jt:Date.now()+BOTS.length});lastSig="";pubBots()}
 function delBot(id){BOTS=BOTS.filter(b=>b.id!==id);lastSig="";pubBots()}
 function stopBots(){botsOn=false;for(const k in botTm){clearTimeout(botTm[k]);delete botTm[k]}}
 function startBots(){if(!BOTS.length)return;botsOn=true;BOTS.forEach(b=>{b.i=0;b.cb=0;b.fz=0;b.tb=0;b.lk=0;b.dg=0;b.bt=0;b.btn=0;botGo(b,rnd(300,1200))})}

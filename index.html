@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="dermaga.css">
 <link rel="stylesheet" href="akun.css">
+<link rel="stylesheet" href="skin.css">
+<link rel="stylesheet" href="crane.css">
 <link rel="stylesheet" href="teman.css">
 <link rel="stylesheet" href="witch.css">
 <link rel="stylesheet" href="zeus.css">
@@ -74,7 +76,7 @@ setTimeout(function(){V.release()},30000)})();
 <section id="s-menu" class="scr on">
   <div class="rin">
     <div class="hero"><div class="mt" id="mt"></div><h1 id="ttl"></h1><p class="tag">Balapan mengetik, bangun menara paling tinggi</p></div>
-    <button class="pcard" id="bProf" type="button" aria-label="Buka profil"><i class="ab" id="pcAv" style="--c:#ff7a30;--s:56px">?</i><span><b id="pcN">-</b><small>Profil, nama, dan warna menara</small></span><em>›</em></button>
+    <button class="pcard" id="bProf" type="button" aria-label="Buka profil"><i class="ab" id="pcAv" style="--c:#ff7a30;--s:56px">?</i><span><b id="pcN">-</b><small>Profil, nama, warna, dan skin menara</small></span><em>›</em></button>
     <nav class="menu">
       <button class="mi pri" id="bMk"><i>🏗️</i><span><b>Buat Room</b><small>Main bareng teman, kirim kode 4 huruf</small></span></button>
       <div class="mi join"><i>🔑</i><div><b>Gabung Room</b><div class="jr"><input id="cd" maxlength="4" placeholder="KODE" autocomplete="off" style="text-transform:uppercase;text-align:center;letter-spacing:4px"><button class="jgo" id="bJn">Masuk</button></div></div></div>
@@ -190,6 +192,14 @@ setTimeout(function(){V.release()},30000)})();
         <div class="pft"><b>Warna menara</b><small>Terlihat oleh semua pemain di room</small></div>
         <div class="sw" id="pfSw"></div>
       </div>
+      <div class="pfk">
+        <div class="pft"><b>Skin menara</b><small>Gaya bangunan menaramu, terlihat oleh semua pemain</small></div>
+        <div class="sks" id="pfSk"></div>
+      </div>
+      <div class="pfk">
+        <div class="pft"><b>Skin crane</b><small>Mesin pembuat menaramu, terpisah dari skin menara</small></div>
+        <div class="cks" id="pfCs"></div>
+      </div>
       <button class="pfo" id="pfOut" type="button">Keluar &amp; hapus akun</button>
     </div>
   </div>
@@ -229,6 +239,8 @@ setTimeout(function(){V.release()},30000)})();
 <script src="zeus-fx.js"></script>
 <script src="firebase-config.js"></script>
 <script src="akun.js"></script>
+<script src="skinfx.js"></script>
+<script src="crane.js"></script>
 <script src="teman.js"></script>
 <script src="intro.js"></script>
 <script src="perf.js"></script>

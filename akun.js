@@ -11,6 +11,9 @@
   const load = () => { try { const a = JSON.parse(localStorage.getItem(KEY) || "null"); if (a && a.u) return a } catch (e) {} return null };
   const ini = n => ((n || "").trim()[0] || "?").toUpperCase();
   const col = i => COL[(i | 0) % 6];
+  /* skin menara: 0 Klasik, 1 Istana Kerajaan, 2 Kuil Kuno, 3 Menara Dewa, 4 Kuil Bawah Laut, 5 Kuil Es (gaya visualnya ada di skin.css) */
+  const SKN = ["Klasik", "Istana Kerajaan", "Kuil Kuno", "Menara Dewa", "Kuil Bawah Laut", "Kuil Es"];
+  const sk = () => ((A && A.s) | 0) % SKN.length;
   const okName = n => n.length >= 2 && n.length <= 12;
   const okLogin = n => /^[A-Za-z0-9_.]{2,12}$/.test(n);
   const mail = n => n.toLowerCase() + "@typingtower.app";
@@ -45,6 +48,15 @@
     const t = await tok();
     const r = await fetch(DB + "/users/" + A.uid + ".json?auth=" + encodeURIComponent(t), { method: "PUT", body: JSON.stringify(row()) });
     if (!r.ok) throw new Error("DB");
+    fetch(DB + "/users/" + A.uid + "/s.json?auth=" + encodeURIComponent(t), { method: "PUT", body: String(sk()) }).catch(() => {});
+  }
+  async function pullSkin(uid, t) {
+    try {
+      const r = await fetch(DB + "/users/" + uid + "/s.json?auth=" + encodeURIComponent(t));
+      if (!r.ok) return null;
+      const v = await r.json();
+      return typeof v === "number" ? v : null;
+    } catch (e) { return null }
   }
   async function pull(uid, t) {
     const r = await fetch(DB + "/users/" + uid + ".json?auth=" + encodeURIComponent(t));
@@ -69,6 +81,7 @@
       if (d) {
         A.u = d.u || A.u; A.a = d.a | 0;
         A.g = Math.max(A.g | 0, d.g | 0); A.w = Math.max(A.w | 0, d.w | 0); A.b = Math.max(A.b | 0, d.b | 0);
+        const cs = await pullSkin(A.uid, t); if (cs != null) A.s = cs % SKN.length;
         apply();
         try { localStorage.setItem(KEY, JSON.stringify(A)) } catch (e) {}
       }
@@ -78,7 +91,7 @@
 
   /* ---------- tampilan ---------- */
   function card() { setAv(g("pcAv"), A.u, A.a); g("pcN").textContent = A.u }
-  function apply() { me.name = A.u; me.av = A.a | 0; card() }
+  function apply() { me.name = A.u; me.av = A.a | 0; me.ts = sk(); card() }
 
   function view() {
     setAv(g("pfAv"), A.u, A.a);
@@ -87,7 +100,7 @@
     g("pfD").textContent = (d ? "Bergabung " + d : "") + (A.uid && A.l ? (d ? " · " : "") + "Login: " + A.l : "");
     g("sG").textContent = A.g | 0; g("sW").textContent = A.w | 0; g("sB").textContent = A.b | 0;
     g("pfNm").value = A.u; g("pfMsg").textContent = ""; g("pfMsg").className = "pfm"; nmState();
-    swatch();
+    swatch(); skinView();
     g("pfUp").style.display = ON && !A.uid ? "" : "none";
     g("pfPw").value = ""; g("pfUpM").textContent = ""; g("pfUpM").className = "pfm";
     const o = g("pfOut"); o.textContent = A.uid ? "Keluar dari akun" : "Keluar & hapus akun"; o.dataset.sure = "";
@@ -100,6 +113,12 @@
   function swatch() {
     g("pfSw").querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k === (A.a | 0)));
     g("pfTw").style.setProperty("--c", col(A.a));
+    g("pfSk").style.setProperty("--c", col(A.a));
+  }
+  /* pratinjau menara + kartu pilihan skin */
+  function skinView() {
+    g("pfTw").dataset.sk = sk();
+    g("pfSk").querySelectorAll(".skc").forEach(b => b.classList.toggle("on", +b.dataset.s === sk()));
   }
 
   /* ---------- layar daftar / masuk ---------- */
@@ -161,6 +180,7 @@
         setTok(j.idToken, j.expiresIn);
         const d = await pull(j.localId, j.idToken);
         A = Object.assign({ u: n, a: 0, g: 0, w: 0, b: 0, t: Date.now() }, d || {}, { l: n.toLowerCase(), uid: j.localId, rt: j.refreshToken });
+        const cs = await pullSkin(j.localId, j.idToken); if (cs != null) A.s = cs % SKN.length;
         if (!d) await push();
       }
       save(); busyUI(false, label); g("accPw").value = ""; enter();
@@ -215,7 +235,14 @@
   /* ---------- pasang ---------- */
   let h = ""; COL.forEach((c, i) => h += '<button type="button" data-i="' + i + '" style="--c:' + c + '" aria-label="Warna ' + (i + 1) + '"></button>');
   g("pfSw").innerHTML = h;
-  let tb = ""; for (let i = 0; i < 6; i++) tb += "<i></i>"; g("pfTw").innerHTML = tb + '<u class="rf"></u>';
+  const fls = n => { let x = ""; for (let i = 0; i < n; i++) x += '<span class="fl"><s></s><s></s><s></s></span>'; return x };
+  g("pfTw").innerHTML = '<div class="stack">' + fls(5) + '<div class="rw"><div class="roof"></div></div></div>';
+  g("pfSk").innerHTML = SKN.map((n, i) => '<button type="button" class="skc" data-s="' + i + '" aria-label="Skin ' + n + '"><span class="skv" data-sk="' + i + '"><span class="stack">' + fls(3) + '<span class="rw"><span class="roof"></span></span></span></span><b>' + n + '</b></button>').join("");
+  g("pfSk").onclick = e => {
+    const b = e.target.closest(".skc"); if (!b || !A) return;
+    A.s = (+b.dataset.s) % SKN.length; save(); apply(); skinView();
+    try { SFX.choose() } catch (x) {}
+  };
 
   g("pfSw").onclick = e => {
     const b = e.target.closest("button"); if (!b || !A) return;
