@@ -298,6 +298,19 @@ function rtFx(A, o, I) {
   vg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000, fill: "forwards" });
   mon.animate([{ transform: "translateY(45%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 1500, fill: "forwards", easing: "cubic-bezier(.2,.9,.3,1)" });
   fl("#3dff6a", .35);
+  /* badan monster: batang akar dari tanah sampai kepala. Kalau menara korban tinggi (kamera naik),
+     monster ikut naik supaya kepalanya dekat puncak menara dan badannya memanjang dari tanah. */
+  const body = document.createElement("i"); body.className = "rt-body"; mon.appendChild(body);
+  const zh = parseFloat(getComputedStyle(sc).getPropertyValue("--zh")) || 200, mh = ws * .7;
+  let lift = 0;
+  const rtLift = dt => {
+    let sum = 0, n = 0;
+    cs.forEach(c => { if (c.t.el.isConnected) { sum += lgPos(sc, c.t.stack).y; n++ } });
+    const base = H - zh - mh, want = n ? base - clp(sum / n - mh * .3, 70, base) : 0;
+    lift += (want - lift) * Math.min(1, dt / 260);
+    if (Math.abs(want - lift) < .5) lift = want;
+    mon.style.bottom = f1(zh + lift) + "px"; body.style.height = f1(zh + lift + 8) + "px";
+  };
 
   const V = o.vics.filter(v => !v.blk && M[v.id] && M[v.id].el.isConnected), VN = [
     { dir: 1, th0: -1.5, turns: 2.1, hf: .96 }, { dir: -1, th0: 1.6, turns: 1.7, hf: .8 }, { dir: 1, th0: 3, turns: 1.4, hf: .62 }].slice(0, q ? 1 : lo ? 2 : 3);
@@ -315,6 +328,7 @@ function rtFx(A, o, I) {
     if (now - last < (q ? 90 : lo ? 60 : 30)) return;
     const dt = Math.min(100, now - (last || now)); last = now;
     const T = now - A.t0, pr = eo(clp((T - 250) / 1250, 0, 1)) * (A.out ? clp(1 - (now - A.out) / 750, 0, 1) : 1);
+    rtLift(dt);
     const k = mon.offsetWidth / 600, mx = mon.offsetLeft + 300 * k, my = mon.offsetTop + 300 * k;
     cs.forEach(c => {
       if (!c.t.el.isConnected) return;

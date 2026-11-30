@@ -35,7 +35,7 @@ WT_X.ice = (X, sp) => {
   }));
   A.at(sp.hit - 40, () => {
     const g = gm(), PW = 450, dur = sp.ms + 300, FR = "brightness(1.22) saturate(.55) hue-rotate(165deg)";
-    ringAt(t.el, g.ex, g.ey + g.h * .5, "wti", 4.6, 700); ringAt(t.el, g.ex, g.ey + g.h * .8, "wti", 3, 560, 120);
+    ringAt(t.el, g.ex, g.ey + g.lh * .5, "wti", 4.6, 700); ringAt(t.el, g.ex, g.ey + g.lh * .8, "wti", 3, 560, 120);
     if (!q) lgFlash(sc, "rgba(190,235,255,.65)", .5);
     if (mineV && !q) shake(8, 5, 420, sc);
     E.p({ x: g.cx, y: g.top + g.h * .4, m: .35, s0: 20, s1: 130, c0: [235, 250, 255], c1: [120, 190, 255], a0: .9 });
@@ -50,7 +50,7 @@ WT_X.ice = (X, sp) => {
     A.at(sp.ms, () => {
       const g2 = gm();
       wtxRock(E, g2.cx, g2.top + g2.h * .5, N(44), 420, [220, 244, 255], [140, 195, 240], 7);
-      ringAt(t.el, g2.ex, g2.ey + g2.h * .5, "wti", 5, 650);
+      ringAt(t.el, g2.ex, g2.ey + g2.lh * .5, "wti", 5, 650);
       if (!q) lgFlash(sc, "rgba(210,240,255,.6)", .45);
       if (mineV && !q) shake(12, 7, 460, sc);
     });
@@ -70,7 +70,7 @@ WT_X.shadow = (X, sp) => {
     const g = gm(), dur = sp.dk + 600;
     const dk = A.add(mk(sc, "wt-dark")); dk.animate([{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .85 }, { opacity: 0 }], { duration: dur, fill: "forwards" });
     for (let i = 0; i < N(30); i++) { const a = rnd(0, 6.283); E.p({ t: "smoke", x: g.cx + Math.cos(a) * 14, y: g.top + g.h * .5 + Math.sin(a) * 14, vx: Math.cos(a) * rnd(60, 240), vy: Math.sin(a) * rnd(40, 200) - 40, drag: 2, m: rnd(1, 1.7), s0: 14, s1: rnd(40, 70), c0: [42, 20, 78], c1: [8, 4, 20], a0: .8, a1: 0 }) }
-    ringAt(t.el, g.ex, g.ey + g.h * .5, "wtp", 4.4, 700);
+    ringAt(t.el, g.ex, g.ey + g.lh * .5, "wtp", 4.4, 700);
     /* kabut hitam berputar mengelilingi menara */
     E.emit(sp.dk, (dt, el) => {
       const g2 = gm(), ramp = Math.min(1, el / 500) * Math.min(1, (sp.dk - el) / 600);
@@ -113,7 +113,7 @@ WT_X.curse = (X, sp) => {
   }));
   A.at(sp.hit - 40, () => {
     const g = gm();
-    ringAt(t.el, g.ex, g.ey + g.h * .5, "wtp", 4.6, 700); ringAt(t.el, g.ex, g.ey + g.h * .5, "wtp", 2.8, 520, 140);
+    ringAt(t.el, g.ex, g.ey + g.lh * .5, "wtp", 4.6, 700); ringAt(t.el, g.ex, g.ey + g.lh * .5, "wtp", 2.8, 520, 140);
     if (!q) lgFlash(sc, "rgba(190,120,255,.5)", .45);
     if (mineV && !q) shake(8, 5, 420, sc);
     E.p({ x: g.cx, y: g.top + g.h * .5, m: .35, s0: 20, s1: 120, c0: [240, 220, 255], c1: [150, 80, 240], a0: .85 });
@@ -145,7 +145,7 @@ WT_X.web = (X, sp) => {
     const g = gm(), pad = 8, dur = sp.ms + 500;
     if (!q) lgFlash(sc, "rgba(235,240,255,.4)", .3);
     if (mineV && !q) shake(6, 4, 360, sc);
-    ringAt(t.el, g.ex, g.ey + g.h * .5, "wtw2", 3.6, 600);
+    ringAt(t.el, g.ex, g.ey + g.lh * .5, "wtw2", 3.6, 600);
     const web = A.add(mk(sc, "wt-web", "left:" + (g.cx - g.w / 2 - pad) + "px;top:" + (g.top - pad) + "px;width:" + (g.w + pad * 2) + "px;height:" + (g.h + pad * 2) + "px", wtxWeb()));
     web.querySelectorAll("path").forEach((p, i) => { p.style.strokeDasharray = "1"; p.style.strokeDashoffset = "1"; p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 420, delay: i * 28, fill: "forwards", easing: "ease-out" }) });
     web.animate([{ opacity: 1 }, { opacity: 1, offset: sp.ms / dur }, { opacity: 0 }], { duration: dur, fill: "forwards" });
@@ -195,7 +195,7 @@ WT_X.sleep = (X, sp) => {
   }, .15));
   A.at(sp.hit - 40, () => {
     const g = gm(), dur = sp.slp + 400;
-    ringAt(t.el, g.ex, g.ey + g.h * .3, "wtb", 3.6, 620);
+    ringAt(t.el, g.ex, g.ey + g.lh * .3, "wtb", 3.6, 620);
     for (let i = 0; i < N(28); i++) E.p({ x: g.cx + rnd(-g.w * .5, g.w * .5), y: g.top + rnd(-10, g.h * .4), vx: rnd(-30, 30), vy: -rnd(10, 60), m: rnd(1, 1.8), s0: rnd(6, 14), s1: 1, c0: [200, 215, 255], c1: [120, 140, 240], a0: .75 });
     const dk = A.add(mk(sc, "wt-dark")); dk.style.opacity = 0; dk.animate([{ opacity: 0 }, { opacity: .8, offset: .2 }, { opacity: .8, offset: .8 }, { opacity: 0 }], { duration: dur, fill: "forwards" });
     try { t.stack.animate([{ transform: "none" }, { transform: "rotate(-3.5deg) translateX(-3px)", offset: .25 }, { transform: "rotate(2.5deg) translateX(2px)", offset: .5 }, { transform: "rotate(-3deg)", offset: .75 }, { transform: "none" }], { duration: dur, easing: "ease-in-out" }) } catch (x) {}

@@ -28,7 +28,8 @@
       const K = (P.vl ? .25 : P.lite ? .5 : P.hq ? 1.8 : P.mq ? 1 : 1.3) * (mine ? 1 : .55) * (MQ ? .4 : 1);
       const N = n => Math.max(1, Math.round(n * K));
       const r = f.getBoundingClientRect(), b = t.el.getBoundingClientRect();
-      const L = r.left - b.left, T = r.top - b.top, W = r.width, H = Math.max(8, r.height), CX = L + W / 2, MY = T + H / 2;
+      const z = (b.width / (t.el.offsetWidth || b.width)) || 1; /* koreksi saat kamera zoom out */
+      const L = (r.left - b.left) / z, T = (r.top - b.top) / z, W = r.width / z, H = Math.max(8, r.height / z), CX = L + W / 2, MY = T + H / 2;
       let c = ""; try { c = getComputedStyle(t.el).getPropertyValue("--c").trim() } catch (e) {}
       c = c || "#ffb347";
 

@@ -185,19 +185,85 @@ function sync(){
 let fitH=0,fitK="";
 try{const _tw=document.getElementById("towers");if(window.ResizeObserver&&_tw)new ResizeObserver(()=>{fitH=0;fitK=""}).observe(_tw)}catch(e){}
 addEventListener("resize",()=>{fitH=0;fitK=""});
-/* tinggi lantai TETAP (tidak gepeng). Kalau menara melewati layar, tiang crane ikut memanjang
-   dan kamera (tanah, bukit, menara) bergeser turun mengikuti puncak menara tertinggi. */
+/* ===== kamera menara tinggi (2 POV) =====
+   Tinggi lantai TETAP (tidak gepeng). Area menara (tiang crane) memanjang setinggi menara tertinggi (ext).
+   POV 1 "Ikuti": kamera naik mengikuti puncak menara PEMAIN SENDIRI (cam), latar ikut bergeser, langit tambahan
+     (.skyx) muncul dari atas.
+   POV 2 "Lihat Semua": kamera zoom out (scale) supaya semua menara terlihat utuh; latar kembali diam di tempat.
+     Tombol 🔭 muncul otomatis kalau ada menara yang puncaknya tidak kelihatan.
+   Semua nilai digerakkan per frame dengan pegas (spring) supaya mulus. */
+const CAM={pov:0,ext:0,cam:0,z:1,sE:0,sC:0,sZ:1,vE:0,vC:0,vZ:0,need:false,els:null,T:null,last:"",t:0};
 let camX=0;
-function fit(ps){const T=$("towers");let cur=0;for(const p of ps){const v=p.floors||0;if(v>cur)cur=v}
-  const k=cur+"|"+(fitH||0)+"|"+G.m+"|"+G.fl;if(fitH&&k===fitK)return;
-  if(!fitH)fitH=Math.max(120,T.clientHeight-camX);const H=fitH;fitK=cur+"|"+H+"|"+G.m+"|"+G.fl;
+const camRM=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches);
+function camMapKey(sc){return((sc.className.match(/\b(war|dis|dock)\b/)||[""])[0])+"|"+(sc.querySelector(":scope>.wr-lay,:scope>.bn-lay,:scope>.dm-lay")||"")}
+function camPrep(){const sc=$("scene");if(!sc)return;
+  if(!sc.querySelector(":scope>.skyx")){const k=document.createElement("div");k.className="skyx";sc.insertBefore(k,sc.firstChild)}
+  try{const m=getComputedStyle(sc).backgroundImage.match(/rgba?\([^)]*\)|#[0-9a-f]{3,8}/i);if(m)sc.style.setProperty("--sky0",m[0])}catch(e){}
+  /* map non-klasik: awan polos tetap di layar (langit menyambung ke atas); hanya latar yang menempel ke tanah ikut bergeser */
+  const mp=/\b(war|dis|dock)\b/.test(sc.className);
+  CAM.T=$("towers");CAM.els=[...sc.querySelectorAll(":scope>.skyx,"+(mp?"":":scope>.cl,")+":scope>.sun,:scope>.hills,:scope>.bgm,:scope>.ground,:scope>#crew,:scope>.wr-lay,:scope>.bn-lay,:scope>.dm-lay")];CAM.nk=camMapKey(sc)}
+function camApply(){const _s=$("scene");if(!CAM.els||(_s&&camMapKey(_s)!==CAM.nk)){camPrep();CAM.last=""}if(!CAM.els)return;
+  const E=Math.round(CAM.sE),C=Math.round(CAM.sC*2)/2,Z=Math.round(CAM.sZ*1000)/1000,k=E+"|"+C+"|"+Z;if(k===CAM.last)return;CAM.last=k;camX=E;
+  const tr=C?"0 "+C+"px":"";for(const e of CAM.els)e.style.translate=tr;
+  const T=CAM.T;T.style.top=E?(68-E)+"px":"";T.style.translate=tr;T.style.scale=Z<1?String(Z):"";
+  const sc=$("scene");sc.style.setProperty("--tz",Z);sc.style.setProperty("--cy",C+"px");sc.classList.toggle("zoom",Z<.985)}
+function camTick(now){requestAnimationFrame(camTick);const dt=Math.min(.05,(now-(CAM.t||now))/1000);CAM.t=now;
+  const tE=CAM.ext,tC=CAM.pov?0:CAM.cam,tZ=CAM.pov?CAM.z:1;
+  if(CAM.sE===tE&&CAM.sC===tC&&CAM.sZ===tZ&&!CAM.vE&&!CAM.vC&&!CAM.vZ)return;
+  if(camRM||scr!=="game"){CAM.sE=tE;CAM.sC=tC;CAM.sZ=tZ;CAM.vE=CAM.vC=CAM.vZ=0;camApply();return}
+  const sp=(s,v,t,K,eps)=>{v+=(K*K*(t-s)-2*K*v)*dt;s+=v*dt;if(Math.abs(t-s)<eps&&Math.abs(v)<eps*8){s=t;v=0}return[s,v]};
+  [CAM.sE,CAM.vE]=sp(CAM.sE,CAM.vE,tE,4.2,.25);[CAM.sC,CAM.vC]=sp(CAM.sC,CAM.vC,tC,4.2,.25);[CAM.sZ,CAM.vZ]=sp(CAM.sZ,CAM.vZ,tZ,4.2,.0005);
+  camApply()}
+requestAnimationFrame(camTick);
+function camBtn(){let b=$("bPov");
+  if(!b){b=document.createElement("button");b.id="bPov";b.type="button";b.className="pov";
+    b.addEventListener("mousedown",e=>e.preventDefault());
+    b.onclick=()=>{camPov(CAM.pov?0:1);try{SFX.choose()}catch(e){}const t=$("typ");if(t&&!t.disabled&&matchMedia("(pointer:fine)").matches)t.focus({preventScroll:true})};
+    $("s-game").appendChild(b)}
+  b.classList.toggle("on",CAM.need||!!CAM.pov);
+  b.innerHTML='<span>'+(CAM.pov?"Ikuti Menaraku":"Lihat Semua")+'</span><kbd>Tab</kbd>';b.title=(CAM.pov?"Ikuti menaraku":"Lihat semua menara")+" (tombol Tab)";
+  b.setAttribute("aria-label",CAM.pov?"Kembali mengikuti menaraku":"Lihat semua menara")}
+function camPov(v){CAM.pov=v?1:0;camBtn()}
+addEventListener("keydown",e=>{if(scr!=="game"||e.key!=="Tab"||!(CAM.need||CAM.pov))return;e.preventDefault();camPov(CAM.pov?0:1)});
+
+/* ===== penanda lawan di luar frame =====
+   Saat kamera "Ikuti Menaraku", menara lawan yang puncaknya lewat dari atas layar tetap kelihatan lewat
+   chip kecil di tepi atas (nama, selisih lantai). Klik chip = pindah ke "Lihat Semua". */
+const OFFS={els:{}};
+function offsBox(){let b=$("offs");if(!b){b=document.createElement("div");b.id="offs";$("s-game").appendChild(b)}return b}
+function offsTick(){
+  if(scr!=="game"||typeof G==="undefined"||!G)return;
+  const b=offsBox(),mine=tws[me.id],sb=$("s-game").getBoundingClientRect(),sc=$("scene").getBoundingClientRect(),W=sb.width,seen={};
+  if(mine&&!CAM.pov){
+    for(const id in tws){if(id===me.id)continue;const t=tws[id];if(!t.el.isConnected||!t.stack)continue;
+      const top=t.stack.getBoundingClientRect().top,r=t.el.getBoundingClientRect();
+      if(top>sc.top+6)continue;
+      const d=t.n-mine.n,x=Math.max(46,Math.min(W-46,r.left-sb.left+r.width/2));
+      let e=OFFS.els[id];
+      if(!e){e=OFFS.els[id]=document.createElement("button");e.type="button";e.className="offm";e.innerHTML='<i></i><b></b><span></span>';
+        e.addEventListener("mousedown",ev=>ev.preventDefault());e.onclick=()=>{camPov(1);try{SFX.choose()}catch(_){}};b.appendChild(e)}
+      e.style.setProperty("--c",t.cc||"#ffd23f");e.style.left=x+"px";e.style.top=(x>W-140?40:0)+"px";
+      const tx=(t.lb||"").slice(0,12),sp=(d>0?"+"+d:d)+" lantai";
+      if(e._n!==tx){e._n=tx;e.children[1].textContent=tx}if(e._s!==sp){e._s=sp;e.children[2].textContent=sp}
+      e.classList.add("on");seen[id]=1}}
+  for(const id in OFFS.els){if(!seen[id]){const e=OFFS.els[id];e.classList.remove("on");if(!tws[id]||!tws[id].el.isConnected){e.remove();delete OFFS.els[id]}}}}
+setInterval(offsTick,140);
+function camBase(){const sc=$("scene"),gd=sc&&sc.querySelector(":scope>.ground");return sc&&gd?sc.clientHeight-68-gd.offsetHeight:0}
+function fit(ps){const T=$("towers");let cur=0,mine=-1;for(const p of ps){const v=p.floors||0;if(v>cur)cur=v;if(p.id===me.id)mine=v}
+  if(mine<0)mine=cur;
+  const k=cur+"|"+mine+"|"+(fitH||0)+"|"+G.m+"|"+G.fl;if(fitH&&k===fitK)return;
+  if(!fitH)fitH=Math.max(120,camBase()||T.clientHeight);const H=fitH;fitK=cur+"|"+mine+"|"+H+"|"+G.m+"|"+G.fl;
   const B=G.m==="race"?Math.min(G.fl||15,15):15;
   const fh=Math.max(14,Math.min(32,(H-92-2*B)/(B+2.2)));
-  const c=cur+3,need=92+2*c+fh*(c+2.2),x=Math.max(0,Math.round(need-H));
+  const hNeed=n=>92+2*(n+3)+fh*(n+3+2.2)-H;
+  const ext=Math.max(0,Math.round(hNeed(cur))),cam=Math.min(ext,Math.max(0,Math.round(hNeed(mine))));
   T.style.setProperty("--fh",fh+"px");T.classList.toggle("xs",fh<13);
-  if(x!==camX){camX=x;const sc=$("scene");if(sc)sc.style.setProperty("--cam",x+"px")}}
-/* game */
-function launch(ps){startAt=1;camX=0;fitK="";{const sc=$("scene");if(sc)sc.style.setProperty("--cam","0px")}const c=eff(ps);G={m:c.m,d:c.d,t:c.t,s:c.s|0,mp:c.mp|0,fl:FLS[c.d]};G.sk=!!(G.s&&ps.length>1);list=mkList();idx=0;fc=0;seen={};lastSk=-1;
+  if(ext&&!CAM.els)camPrep();
+  CAM.ext=ext;CAM.cam=cam;CAM.z=Math.max(.3,H/(H+ext));
+  /* ada menara yang puncaknya tak terlihat di POV ikuti? (selisih > ~1,5 lantai) */
+  const need=ext>0&&ps.length>1;
+  if(need!==CAM.need){CAM.need=need;if(!need&&!ext)CAM.pov=0;camBtn()}else if(!ext&&CAM.pov){CAM.pov=0;camBtn()}}
+function launch(ps){startAt=1;fitK="";fitH=0;Object.assign(CAM,{pov:0,ext:0,cam:0,z:1,need:false,vE:0,vC:0,vZ:0});CAM.sE=CAM.sC=0;CAM.sZ=1;camApply();camBtn();const c=eff(ps);G={m:c.m,d:c.d,t:c.t,s:c.s|0,mp:c.mp|0,fl:FLS[c.d]};G.sk=!!(G.s&&ps.length>1);list=mkList();idx=0;fc=0;seen={};lastSk=-1;
   for(const k in tws){tws[k].el.remove();delete tws[k]}
   show("s-game");if(typeof warOn==="function")warOn(G.mp|0,ps.filter(p=>!p.fin).map(p=>p.id));if(typeof bnOn==="function")bnOn(G.mp|0,ps.filter(p=>!p.fin).map(p=>p.id));if(typeof dmOn==="function")dmOn(G.mp|0);$("cw").innerHTML='<span class="rdy">Bersiap…</span>';$("nx").textContent="";
   $("tm").innerHTML=G.m==="time"?"<small>WAKTU</small><b>"+G.t+"</b>":"<small>WAKTU</small><b>0:00</b>";$("wpm").innerHTML="<small>KECEPATAN</small><b>0</b>";stat();$("bar").style.width="0";$("skm").classList.toggle("hide",!G.sk);sync();
@@ -277,7 +343,7 @@ function loop(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
   /* fase 1: baca semua ukuran layout sekaligus (1x layout per frame, bukan 1x per menara) */
   const act=[];
   for(const M of (ambient.on?[tws,dws]:[tws]))for(const k in M){const t=M[k];if(!t.el.isConnected||now<t.start)continue;
-    const fhs=t.el.parentNode.style.getPropertyValue("--fh"),key=t.stack.childElementCount+"|"+(t.roof?1:0)+"|"+fhs+"|"+VW;
+    const fhs=t.el.parentNode.style.getPropertyValue("--fh"),key=t.stack.childElementCount+"|"+(t.roof?1:0)+"|"+fhs+"|"+VW+"|"+CAM.last;
     if(!t._g||t._gk!==key||now-t._gt>(ST.lite?120:34)){t._g=[t.stack.offsetTop,t.roof?t.roof.offsetHeight:0,t.stack.offsetWidth||40];t._gk=key;t._gt=now}
     act.push(t,parseFloat(fhs)||24,t._g[0],t._g[1],t._g[2])}
   /* fase 2: hitung fisika dan tulis style (hanya jika nilainya berubah) */
@@ -297,9 +363,9 @@ function loop(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
     if(bk!==t._bk){t._bk=bk;t.blk.style.transform=bk}}
   requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
-function fx(t,f,chars,n,dist){const r=f.getBoundingClientRect(),b=t.el.getBoundingClientRect();
+function fx(t,f,chars,n,dist){const r=f.getBoundingClientRect(),b=t.el.getBoundingClientRect();const z=(b.width/(t.el.offsetWidth||b.width))||1;
   for(let i=0;i<n;i++){const e=document.createElement("span");e.className="pt";e.textContent=chars[i%chars.length];
-    e.style.left=(r.left-b.left+r.width*Math.random())+"px";e.style.top=(r.top-b.top+r.height/2)+"px";t.el.appendChild(e);
+    e.style.left=(r.left-b.left+r.width*Math.random())/z+"px";e.style.top=(r.top-b.top+r.height/2)/z+"px";t.el.appendChild(e);
     const a=Math.random()*Math.PI*2,d=dist*(.5+Math.random());
     e.animate([{transform:"translate(0,0) scale(.4) rotate(0)",opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d-24}px) scale(1.3) rotate(${Math.random()*360}deg)`,opacity:0}],{duration:600+Math.random()*400,easing:"ease-out"}).onfinish=()=>e.remove()}}
 function landed(t,f,mine){

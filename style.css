@@ -1082,12 +1082,72 @@ body.lite .lgt em,body.lite .lgt b{filter:none}
 body.inlobby .gfab{display:block}
 .gfab:hover{transform:scale(1.08)}.gfab:active{transform:scale(.92)}.gfab:hover{animation:gsp 3s linear infinite}
 /* ===== kamera menara tinggi =====
-   Lantai tidak lagi dipadatkan (gepeng). Saat menara melewati layar, area menara memanjang ke atas
-   (tiang crane ikut tinggi), lalu seluruh dunia (tanah, bukit, menara, kru) digeser turun dengan halus
-   supaya puncak menara tetap terlihat. --cam diatur oleh fit() di script.js. */
-#scene{--cam:0px}
-#scene .towers{top:calc(68px - var(--cam))}
-#scene .towers,#scene .ground,#scene #crew{transform:translateY(var(--cam));transition:transform .7s cubic-bezier(.25,.9,.3,1)}
-#scene .hills{transform:translateY(calc(var(--cam)*.6));transition:transform .7s cubic-bezier(.25,.9,.3,1)}
-#scene .bgm{transform:translateY(calc(var(--cam)*.35));transition:transform .7s cubic-bezier(.25,.9,.3,1)}
-@media (prefers-reduced-motion:reduce){#scene .towers,#scene .ground,#scene #crew,#scene .hills,#scene .bgm{transition:none}}
+   Digerakkan per frame oleh camTick() di script.js (properti translate, ringan untuk GPU).
+   .skyx = langit tambahan di atas layar yang ikut turun saat kamera naik; makin tinggi makin gelap. */
+#scene{--sky0:#4fb9ff}
+#scene>.skyx{position:absolute;left:0;right:0;bottom:100%;height:4000px;pointer-events:none;
+  background:
+    radial-gradient(60px 18px at 18% calc(100% - 260px),rgba(255,255,255,.55) 98%,transparent),
+    radial-gradient(80px 22px at 74% calc(100% - 470px),rgba(255,255,255,.45) 98%,transparent),
+    radial-gradient(50px 14px at 38% calc(100% - 720px),rgba(255,255,255,.35) 98%,transparent),
+    radial-gradient(70px 18px at 86% calc(100% - 990px),rgba(255,255,255,.25) 98%,transparent),
+    radial-gradient(60px 16px at 12% calc(100% - 1300px),rgba(255,255,255,.18) 98%,transparent),
+    linear-gradient(0deg,transparent 0,var(--sky0) 180px,color-mix(in srgb,var(--sky0) 55%,#0a0a3a) 900px,color-mix(in srgb,var(--sky0) 25%,#05051e) 1800px)}
+.night #scene>.skyx,#scene.war>.skyx,#scene.dis>.skyx{background:linear-gradient(0deg,transparent 0,var(--sky0) 180px,color-mix(in srgb,var(--sky0) 40%,#02010a) 1100px)}
+#scene>.skyx,#scene>.cl,#scene>.hills,#scene>.bgm,#scene>.towers,#scene>.ground,#scene>#crew{will-change:translate}
+
+/* POV 2 "Lihat Semua": area menara di-zoom out dari pangkal tengah; label nama tetap terbaca; kru disembunyikan */
+#scene>.towers{transform-origin:50% 100%;will-change:translate,scale}
+#scene.zoom .tw .nm{scale:calc((1 + 1 / var(--tz,1)) / 2);transform-origin:50% 100%;max-width:calc(100% * var(--tz,1) * 1.6)}
+#scene>#crew{transition:opacity .3s}#scene.zoom>#crew{opacity:0}
+/* tombol ganti POV (muncul hanya saat ada menara yang tidak kelihatan). Di laptop tampil shortcut [Tab]. */
+.pov{position:absolute;right:12px;top:calc(max(10px,env(safe-area-inset-top,0px)) + 56px);z-index:8;display:flex;align-items:center;gap:9px;
+  font:inherit;font-size:14px;color:#fff;cursor:pointer;border:2px solid rgba(255,255,255,.3);border-radius:12px;padding:6px 7px 6px 14px;
+  background:linear-gradient(#4a3aa8,#2a1b72);box-shadow:0 4px 0 #1a0f50,0 6px 16px rgba(10,5,40,.35);text-shadow:0 2px 0 rgba(0,0,0,.3);
+  opacity:0;pointer-events:none;transform:translateY(-8px) scale(.9);transition:opacity .25s,transform .3s cubic-bezier(.2,1.5,.4,1);touch-action:manipulation}
+.pov.on{opacity:1;pointer-events:auto;transform:none;animation:povIn .6s .1s 2 ease-in-out}
+.pov kbd{font:inherit;font-size:11.5px;letter-spacing:.5px;line-height:1;color:#2a1b5e;text-shadow:none;padding:5px 7px 4px;border-radius:6px;
+  background:linear-gradient(#fff,#dcd6f5);box-shadow:0 2px 0 #9a90c8}
+.pov:active{transform:translateY(3px);box-shadow:0 1px 0 #1a0f50}
+@keyframes povIn{50%{box-shadow:0 4px 0 #1a0f50,0 0 0 6px rgba(255,210,63,.45)}}
+@media (pointer:coarse){.pov kbd{display:none}.pov{padding:8px 14px}}
+@media (max-width:420px){.pov{font-size:12.5px;right:8px}}
+/* Akar Merambat: badan/batang monster memanjang dari tanah sampai kepala saat monster naik mengikuti menara */
+.rt-body{position:absolute;left:34.2%;width:31.6%;top:calc(100% - 4px);z-index:-1;pointer-events:none;
+  border-left:2px solid #2c6a38;border-right:2px solid #2c6a38;
+  background:
+    radial-gradient(ellipse 30% 14px at 30% 50%,rgba(63,145,80,.55),transparent 70%) 0 0/100% 140px,
+    radial-gradient(ellipse 26% 12px at 72% 50%,rgba(63,145,80,.45),transparent 70%) 0 70px/100% 140px,
+    linear-gradient(90deg,transparent 0 22%,rgba(63,145,80,.5) 22% 24%,transparent 24% 49%,rgba(63,145,80,.45) 49% 51%,transparent 51% 76%,rgba(63,145,80,.5) 76% 78%,transparent 78%),
+    linear-gradient(90deg,#030a05,#12331a 30%,#1b4626 50%,#12331a 70%,#030a05);
+  filter:drop-shadow(0 0 12px rgba(120,255,90,.3))}
+.rt-body:before,.rt-body:after{content:"";position:absolute;top:18%;width:60%;height:46px;background:#0c2412;border:2px solid #2c6a38;border-left:0;border-bottom:0;border-radius:0 100% 0 0}
+.rt-body:before{right:88%;transform:scaleX(-1);transform-origin:100% 0}
+.rt-body:after{left:88%;top:52%}
+body.lite .rt-body{filter:none}
+
+/* penanda lawan di luar frame */
+#offs{position:absolute;left:0;right:0;top:calc(max(10px,env(safe-area-inset-top,0px)) + 62px);height:0;z-index:6;pointer-events:none}
+.offm{position:absolute;transform:translate(-50%,-6px) scale(.8);opacity:0;pointer-events:none;display:flex;align-items:center;gap:6px;max-width:150px;
+  font:inherit;font-size:12px;line-height:1;color:#fff;white-space:nowrap;padding:5px 10px 5px 8px;border-radius:99px;cursor:pointer;border:2px solid rgba(255,255,255,.55);
+  background:linear-gradient(color-mix(in srgb,var(--c) 85%,#fff),var(--c));box-shadow:0 3px 0 rgba(0,0,0,.35),0 0 12px var(--c);text-shadow:0 1px 0 rgba(0,0,0,.45);
+  transition:opacity .2s,transform .3s cubic-bezier(.2,1.5,.4,1),left .25s,top .25s}
+.offm.on{opacity:1;pointer-events:auto;transform:translate(-50%,0) scale(1)}
+.offm i{width:0;height:0;border:5px solid transparent;border-bottom:8px solid #fff;border-top:0;animation:offb .8s ease-in-out infinite alternate}
+.offm b{font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.offm span{opacity:.92;font-size:11px;padding-left:2px}
+@keyframes offb{to{transform:translateY(-3px)}}
+/* layer map ikut kamera seperti map Klasik: bergeser bersama tanah, sisi atas tertutup langit tambahan (.skyx) */
+
+/* ===== map non-klasik: latar menyambung ke atas =====
+   - Gradien langit map ikut bergeser bersama tanah (--cy = jarak kamera naik). Bagian di atas gradien diisi warna puncak langit
+     map itu sendiri (--sky0), jadi tidak ada lagi langit biru/gelap bawaan Klasik yang menyambung.
+   - Layer latar (L: gunung, laut, kapal, derek, kota) menempel ke tanah dan ikut kamera.
+   - Efek langit (awan hitam, kilat, hujan, abu, salju, vinyet) tetap di layar, jadi selalu ada di atas.
+   - Layer depan (L2) tidak digeser karena efeknya dihitung dari posisi menara di layar; hanya benda yang menempel ke tanah
+     (pohon, retakan tanah, karung pasir, dsb) digeser satu per satu. */
+#scene.war,#scene.dis,#scene.dock{background-color:var(--sky0);background-repeat:no-repeat;background-position:0 var(--cy,0px)}
+#scene.war>.skyx,#scene.dis>.skyx,#scene.dock>.skyx,.night #scene.war>.skyx,.night #scene.dis>.skyx,.night #scene.dock>.skyx{background:none!important}
+.wr-lay,.bn-lay,.dm-lay{overflow-x:clip;overflow-y:visible;will-change:translate}
+.bn-cl,.bn-sf{translate:0 calc(var(--cy,0px) * -1)}
+.bn-lay2 :is(.bn-palm,.bn-gcr),.wr-lay2 :is(.wr-sb,.wr-hg,.wr-wire,.wr-tp,.wr-tank){translate:0 var(--cy,0px)}

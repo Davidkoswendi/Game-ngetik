@@ -6,7 +6,10 @@ const DSR = { on: false, L: null, L2: null, tm: new Set(), iv: new Set(), ht: ne
 
 const bnT = (f, ms) => { const id = setTimeout(() => { DSR.tm.delete(id); if (DSR.on) f() }, ms); DSR.tm.add(id); return id };
 const bnI = (f, ms) => { const id = setInterval(() => { if (DSR.on && !document.hidden) f() }, ms); DSR.iv.add(id); return id };
-const bnZh = () => { const g = DSR.L && DSR.L.parentNode.querySelector(".ground"); return g ? g.offsetHeight : 200 };
+/* tinggi tanah dalam koordinat LAYAR: saat kamera naik (CAM.sC), tanah turun sehingga tingginya berkurang */
+const bnCy = () => (typeof CAM !== "undefined" ? Math.round((CAM.sC || 0) * 2) / 2 : 0);
+const bnZh = () => { const g = DSR.L && DSR.L.parentNode.querySelector(".ground"); return (g ? g.offsetHeight : 200) - bnCy() };
+const bnGy = H => Math.min(H - bnZh(), H - 8);   /* garis tanah di layar, dijaga tetap terlihat */
 const bnTr = (x, y, r) => "translate(" + f1(x) + "px," + f1(y) + "px)" + (r ? " rotate(" + f1(r) + "deg)" : "");
 const bnBl = p => !!(p.sh || p.dg > Date.now());
 
@@ -88,10 +91,10 @@ function bnCv(L) {
 
 /* ---------- kejadian latar ---------- */
 function bnLight() {
-  const L = DSR.L; if (!L) return; const W = L.clientWidth, H = L.clientHeight, gy = H - bnZh();
+  const L = DSR.L; if (!L) return; const W = L.clientWidth, H = L.clientHeight, gy = bnGy(H), cy = bnCy();
   const sf = L.querySelector(".bn-sf");
   if (sf) sf.animate([{ opacity: 0 }, { opacity: .85, offset: .1 }, { opacity: .2, offset: .3 }, { opacity: .7, offset: .45 }, { opacity: 0 }], { duration: 560 });
-  bolt(L, rnd(.08, .92) * W, H * .04, gy - rnd(30, 120));
+  bolt(L, rnd(.08, .92) * W, H * .04 - cy, gy - rnd(30, 120) - cy);   /* L ikut kamera, jadi dikurangi cy */
   bnT(() => { try { SFX.dis("dthunder") } catch (e) { } }, rnd(350, 1200));
 }
 
@@ -104,7 +107,7 @@ function bnCrater() {
 function bnErupt(big) {
   const L = DSR.L, c = bnCrater(); if (!L || !c) return;
   const lo = !!ST.lite, n = Math.round((lo ? 7 : 16) * (big ? 1.6 : 1)), k = big ? 1.5 : 1;
-  DSR.cr = c; DSR.em = lo ? 10 : big ? 40 : 22;
+  DSR.cr = { x: c.x, y: c.y + bnCy() };   /* kanvas bara berada di koordinat layar */ DSR.em = lo ? 10 : big ? 40 : 22;
   run(mk(L, "bn-fb2", "left:" + f1(c.x) + "px;top:" + f1(c.y) + "px"), [
     { transform: "translate(-50%,-70%) scale(.2)", opacity: 1 },
     { transform: "translate(-50%,-70%) scale(" + k * 1.6 + ")", opacity: .9, offset: .3 },
@@ -192,7 +195,7 @@ function bnHit(e) {
 
 /* GEMPA: seluruh layar bergetar, gelombang kejut menjalar dari pusat gempa, tanah retak berpijar, menara berayun bergelombang */
 function bnQuake(ps, e) {
-  const sc = $("scene"), L2 = DSR.L2, W = sc.clientWidth, H = sc.clientHeight, gy = H - bnZh(), lo = !!ST.lite, I = IMP[4], ex = rnd(.3, .7) * W;
+  const sc = $("scene"), L2 = DSR.L2, W = sc.clientWidth, H = sc.clientHeight, gy = bnGy(H), lo = !!ST.lite, I = IMP[4], ex = rnd(.3, .7) * W;
   try { SFX.skill("quake", { I, mine: true }) } catch (x) { }
   const f = []; for (let i = 0; i <= 28; i++) { const m = Math.sin(Math.min(1, i / 5) * 1.57) * (1 - i / 28) * 13; f.push({ transform: "translate(" + f1(rnd(-m, m)) + "px," + f1(rnd(-m, m) * .7) + "px)" }) }
   f.push({ transform: "none" }); sc.animate(f, { duration: 2400, delay: 250 });
@@ -228,12 +231,12 @@ function bnFun(L) {
 }
 
 function bnTor(ps, e) {
-  const sc = $("scene"), W = sc.clientWidth, H = sc.clientHeight, gy = H - bnZh(), I = IMP[0], D = 2600, lo = !!ST.lite;
+  const sc = $("scene"), W = sc.clientWidth, H = sc.clientHeight, gy = bnGy(H), I = IMP[0], D = 2600, lo = !!ST.lite;
   try { SFX.skill("wind", { I, mine: true }) } catch (x) { }
   const P = ps.map(p => ({ p, q: bnPos(p) })).filter(o => o.q), xs = P.map(o => o.q.x);
   const xl = Math.max(50, Math.min(...xs, W * .4) - 120), xr = Math.min(W - 50, Math.max(...xs, W * .6) + 120);
   const B = bnFun(DSR.L), F = bnFun(DSR.L2), tw = B.offsetWidth, th = B.offsetHeight;
-  const T = (x, y, s, k) => "translate(" + f1(x - tw / 2) + "px," + f1(y) + "px) scale(" + s + ") skewX(" + k + "deg)", yb = gy - th - 4, yf = gy - th + 18;
+  const T = (x, y, s, k) => "translate(" + f1(x - tw / 2) + "px," + f1(y) + "px) scale(" + s + ") skewX(" + k + "deg)", yb = gy - th - 4 - bnCy(), yf = gy - th + 18;
   run(B, [{ transform: T(xl, yb, .55, 10), opacity: 0 }, { transform: T(xl + (xr - xl) * .1, yb, .57, 9), opacity: .9, offset: .1 }, { transform: T(xr, yb, .62, -8), opacity: .95, offset: .88 }, { transform: T(xr + 20, yb, .62, -8), opacity: 0 }], { duration: D, easing: "linear" });
   run(F, [{ transform: T(xr, yf, .9, -9), opacity: 0 }, { transform: T(xr - (xr - xl) * .11, yf, .95, -9), opacity: 1, offset: .1 }, { transform: T(xl, yf, 1.04, 8), opacity: 1, offset: .9 }, { transform: T(xl - 20, yf, 1.04, 8), opacity: 0 }], { duration: D, delay: D - 250, easing: "linear" });
   DSR.gust = 1.2; bnT(() => { DSR.gust = 1.2 }, D);

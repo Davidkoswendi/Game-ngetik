@@ -355,7 +355,9 @@ function wtFx(o) {
     end() { if (A.dead) return; A.dead = true; A.tm.forEach(clearTimeout); A.iv.forEach(clearInterval); A.nodes.forEach(n => { try { n.remove() } catch (x) {} }); E.kill(); if (WT.E === E) WT.E = null; t.el.classList.remove("wt-poi"); if (t.sk) delete t.sk.el; WT.act.delete(A) }
   };
   WT.act.add(A); WT.E = E;
-  const gm = () => { const p = lgPos(sc, t.el), g = stackGeo(t); return { cx: p.x + g.x + g.w / 2, top: p.y + g.y, bot: p.y + g.y + g.h, w: Math.max(34, g.w), h: Math.max(30, g.h), ex: g.x + g.w / 2, ey: g.y, gy: p.y + t.el.clientHeight - 6 } };
+  /* posisi menara di layar. z = skala kamera (POV "Lihat Semua" men-zoom out area menara), jadi ukuran
+     dari offset (belum terskala) dikali z supaya sihir tetap mengenai menara, bukan tanah. ex/ey tetap lokal menara. */
+  const gm = () => { const p = lgPos(sc, t.el), g = stackGeo(t), z = (p.w / (t.el.offsetWidth || p.w)) || 1; return { cx: p.x + (g.x + g.w / 2) * z, top: p.y + g.y * z, bot: p.y + (g.y + g.h) * z, w: Math.max(34, g.w) * z, h: Math.max(30, g.h) * z, ex: g.x + g.w / 2, ey: g.y, gy: p.y + (t.el.clientHeight - 6) * z, lh: Math.max(30, g.h), z } };
   const fromR = gm().cx < W / 2, sx = fromR ? W + 150 : -150, sgn = fromR ? 1 : -1;
   const eff = id => { if (t.sk) t.sk.el = id };
 
@@ -432,7 +434,7 @@ function wtFx(o) {
       const w = wand(), g = gm(), st = performance.now(), x1 = g.cx, y1 = g.top + g.h * .3;
       E.emit(880, () => { const k = Math.min(1, (performance.now() - st) / 880), e = k * k, x = w.x + (x1 - w.x) * e, y = w.y + (y1 - w.y) * e; E.p({ x, y, m: .08, s0: 22, s1: 24, c0: [255, 240, 190], a0: .95 }); for (let i = 0; i < 2; i++) E.p({ x: x + rnd(-5, 5), y: y + rnd(-5, 5), vx: rnd(-20, 20), vy: rnd(-20, 40), m: rnd(.3, .6), s0: rnd(10, 18), s1: 3, c0: [255, 190, 70], c1: [200, 40, 0], a0: .8 }) });
     });
-    A.at(I, () => { const g = gm(); shieldHit(t, g.ex, g.ey + g.h * .3); sparks(g.cx, g.top + g.h * .3, 20, 300, [190, 230, 255], [90, 160, 255]); say("Hah?! Ditangkis!", 1300); A.at(600, leave); A.at(1700, () => A.end()) });
+    A.at(I, () => { const g = gm(); shieldHit(t, g.ex, g.ey + g.lh * .3); sparks(g.cx, g.top + g.h * .3, 20, 300, [190, 230, 255], [90, 160, 255]); say("Hah?! Ditangkis!", 1300); A.at(600, leave); A.at(1700, () => A.end()) });
     return;
   }
 
@@ -463,7 +465,7 @@ function wtFx(o) {
       });
       A.at(T, () => {
         const g2 = gm(); explode(x1, y1, 66);
-        ringAt(t.el, g2.ex + (x1 - g.cx), y1 - g2.top + g2.ey, "wtf", 3.6, 600);
+        ringAt(t.el, g2.ex + (x1 - g.cx) / g2.z, (y1 - g2.top) / g2.z + g2.ey, "wtf", 3.6, 600);
         if (k % 2 === 0) { if (!q) lgFlash(sc, "rgba(255,120,30,.6)", .45); if (mineV && !q) shake(8, 6, 380, sc) }
         stackFx([{ filter: "brightness(2.2) sepia(1) saturate(4) hue-rotate(-20deg)" }, { filter: "none" }], 460);
       });
@@ -514,7 +516,7 @@ function wtFx(o) {
         /* benturan */
         if (!hit && ((d > 0 && fx >= gm().cx - L * .02) || (d < 0 && fx <= gm().cx + L * .02))) {
           hit = 1; const g2 = gm();
-          ringAt(t.el, g2.ex, g2.ey + g2.h * .7, "wtb", 5, 800); ringAt(t.el, g2.ex, g2.ey + g2.h * .4, "wtb", 3, 600, 120);
+          ringAt(t.el, g2.ex, g2.ey + g2.lh * .7, "wtb", 5, 800); ringAt(t.el, g2.ex, g2.ey + g2.lh * .4, "wtb", 3, 600, 120);
           if (!q) lgFlash(sc, "rgba(60,150,255,.5)", .45);
           if (mineV && !q) shake(12, 7, 700, sc);
           for (let i = 0; i < N(70); i++) { const a = rnd(-Math.PI * .95, -Math.PI * .05), s = rnd(120, 460); E.p({ t: "drop", x: g2.cx + rnd(-g2.w * .5, g2.w * .5), y: g2.top + rnd(0, g2.h), vx: Math.cos(a) * s + d * 80, vy: Math.sin(a) * s, ay: 800, m: rnd(.7, 1.3), s0: rnd(1.8, 3.6), s1: 1, c0: [230, 247, 255], c1: [130, 195, 255], a0: .95 }) }
@@ -550,7 +552,7 @@ function wtFx(o) {
       sparks(x1, y1, 22, 420, [255, 255, 225], [140, 190, 255]);
       lgFlash(sc, "rgba(255,255,235,.9)", q ? .3 : .7);
       if (mineV && !q) shake(12, 9, 420, sc);
-      ringAt(t.el, g.ex + (x1 - g.cx), y1 - g.top + g.ey, "wty", 3.6, 520);
+      ringAt(t.el, g.ex + (x1 - g.cx) / g.z, (y1 - g.top) / g.z + g.ey, "wty", 3.6, 520);
       stackFx([{ filter: "brightness(5) contrast(1.6)" }, { filter: "brightness(.35)", offset: .25 }, { filter: "brightness(2.4)", offset: .45 }, { filter: "none" }], 560);
       /* listrik merambat di sisi menara */
       [-1, 1].forEach(s => E.bolt(g.cx + s * g.w * .5, g.top, g.cx + s * g.w * .5 + s * 6, g.bot, { dur: 260, w: .5, col: [180, 240, 255] }));
@@ -622,7 +624,7 @@ function wtMelt(t, e, c, r, i, dir, cx, cy, gy) {
   const fin = kf => c.animate(kf, { duration: 1250, delay: dl, easing: "ease-in", fill: "both" }).onfinish = () => c.remove();
   /* titik tengah lantai di koordinat adegan (kanvas efek) */
   let bx = 0, by = 0, sc = null;
-  if (E) { sc = $("scene"); try { const p = lgPos(sc, t.el); bx = p.x + r.x; by = p.y + r.y } catch (x) { sc = null } }
+  if (E) { sc = $("scene"); try { const p = lgPos(sc, t.el); const z = (p.w / (t.el.offsetWidth || p.w)) || 1; bx = p.x + r.x * z; by = p.y + r.y * z } catch (x) { sc = null } }
   const later = (ms, f) => setTimeout(() => { if (E && !E.dead) f() }, ms);
   if (el === "fire") {
     fin([
